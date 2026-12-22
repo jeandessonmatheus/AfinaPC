@@ -11,7 +11,7 @@ const T = require('./tweaks');
 const { run, ps, psFile } = U;
 
 const DEFAULT_CFG = {
-  theme: 'rosa', effects: true, restorePoint: true, closeToTray: true, startWithWindows: false,
+  theme: 'roxo', uiRev: 2, userName: '', userEmail: '', effects: true, restorePoint: true, closeToTray: true, startWithWindows: false,
   games: [], gameSettings: {}, lastClean: null, lastBoost: null,
   color: { enabled: false, monitors: {} },
   clips: { enabled: false, seconds: 30, fps: 30, segment: 5, key: 'Alt+F10', folder: null },
@@ -28,6 +28,8 @@ function create(ctx) {
   // ───────────── Config ─────────────
   function getCfg() {
     const c = U.readJson('config.json', {});
+    // O config salvo guarda o tema padrão antigo: quem estava no rosa de fábrica passa para o roxo uma única vez.
+    if (!c.uiRev && c.theme === 'rosa') c.theme = 'roxo';
     return { ...DEFAULT_CFG, ...c, overlay: { ...DEFAULT_CFG.overlay, ...(c.overlay || {}), metrics: { ...DEFAULT_CFG.overlay.metrics, ...((c.overlay || {}).metrics || {}) } } };
   }
   function setCfg(patch) {
@@ -446,6 +448,19 @@ function create(ctx) {
     } catch { /* sem epic */ }
     return games;
   }
+  // Capa que a própria Steam já guardou no disco (algumas versões usam uma subpasta com hash).
+  async function gameCover(id) {
+    const m = /^steam:(\d+)$/.exec(String(id)); if (!m) return null;
+    const q = await run('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath']);
+    const sp = (q.stdout.match(/SteamPath\s+REG_SZ\s+(.+)/) || [])[1]; if (!sp) return null;
+    const dir = path.join(sp.trim(), 'appcache', 'librarycache', m[1]);
+    const subs = (await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])).filter(d => d.isDirectory()).map(d => path.join(dir, d.name));
+    for (const d of [dir, ...subs]) for (const f of ['library_600x900.jpg', 'library_capsule.jpg']) {
+      const buf = await fsp.readFile(path.join(d, f)).catch(() => null);
+      if (buf) return 'data:image/jpeg;base64,' + buf.toString('base64');
+    }
+    return null;
+  }
   async function gamesList() {
     const cfg = getCfg();
     const games = await detectGames();
@@ -595,7 +610,7 @@ function create(ctx) {
   const H = {
     'cfg:get': () => getCfg(),
     'cfg:set': p => setCfg(p),
-    'sys:info': async () => ({ hw: await hardware(), admin: await U.isAdmin(), win: U.isWin, packaged: ctx.isPackaged, version: ctx.version, dataDir: U.getDataDir() }),
+    'sys:info': async () => ({ hw: await hardware(), admin: await U.isAdmin(), win: U.isWin, packaged: ctx.isPackaged, version: ctx.version, user: process.env.USERNAME || '', host: os.hostname(), dataDir: U.getDataDir() }),
     'sys:hw': f => hardware(f),
     'sys:autostart': on => setAutostart(!!on),
     'tweaks:list': page => T.list(page),
@@ -655,7 +670,7 @@ function create(ctx) {
     'restore:info': restoreInfo,
     'restore:create': () => T.restorePoint('Ponto manual'),
     'def:status': defStatus, 'def:allow': on => defAllow(!!on),
-    'games:list': gamesList, 'games:add': e => gameAdd(e), 'games:pick': async () => { const f = await ctx.showOpen({ filters: [{ name: 'Executável', extensions: ['exe'] }] }); if (!f) return false; return gameAdd(f); },
+    'games:list': gamesList, 'games:cover': id => gameCover(id), 'games:add': e => gameAdd(e), 'games:pick': async () => { const f = await ctx.showOpen({ filters: [{ name: 'Executável', extensions: ['exe'] }] }); if (!f) return false; return gameAdd(f); },
     'games:remove': id => gameRemove(id), 'games:setting': (id, k, v) => gameSetting(id, k, v), 'games:color': (id, c) => gameColor(id, c), 'games:play': id => gamePlay(id),
     'apps:list': () => appsData(), 'apps:installed': appsInstalled, 'apps:act': (a, ids) => appsAct(a, ids),
     'net:packets': (t, r, s) => netPackets(t, r, s), 'net:route': t => netRoute(t),

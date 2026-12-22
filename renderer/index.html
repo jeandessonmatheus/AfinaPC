@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="rosa">
+<html lang="pt-BR" data-theme="roxo">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://speed.cloudflare.com; font-src 'self'">
@@ -8,21 +8,25 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div class="titlebar"></div>
 <div id="app">
   <aside class="side">
-    <div class="brand"><img src="../build/icon.png" alt=""><div><b>AfinaPC</b><small>Grátis · sem conta</small></div></div>
+    <div class="brand">
+      <button class="icon-btn" id="collapse" aria-label="Recolher menu"></button><span class="ver" id="ver"></span>
+      <div class="logo-art" id="logo"></div><b>AfinaPC</b><small>Máximo desempenho para o seu PC</small>
+    </div>
     <nav class="nav" id="nav"></nav>
     <div class="side-foot">
-      <button class="icon-btn" id="collapse" data-tip="Recolher menu" aria-label="Recolher menu"></button>
-      <span class="ver" id="ver"></span>
-      <button class="icon-btn" id="themebtn" data-tip="Tema claro/escuro" aria-label="Alternar tema"></button>
-      <button class="icon-btn" id="setbtn" data-tip="Configurações" aria-label="Configurações"></button>
+      <div class="profile"><span class="avatar" id="avatar"></span><div class="who"><b id="pname"></b><small id="pmail"></small></div>
+        <button class="icon-btn" id="themebtn" aria-label="Alternar tema claro e escuro"></button><button class="icon-btn" id="setbtn" aria-label="Configurações"></button></div>
+      <div class="perf"><div class="lab">Desempenho do sistema</div><div class="lv"><span class="bars" id="hbars"></span><span id="hlabel"></span></div></div>
     </div>
   </aside>
   <main class="main" id="main"></main>
 </div>
 <div class="toasts" id="toasts"></div>
 <script src="icons.js"></script>
+<script src="art.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>

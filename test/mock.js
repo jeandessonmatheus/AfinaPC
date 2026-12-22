@@ -16,7 +16,7 @@
     'boost:run': () => { const L = window.__L || {}; ['restore','tweaks','clean','ram'].forEach(s => (L['job:step']||[]).forEach(cb => cb({ job: 'boost', step: s, state: 'done', detail: 'ok' }))); return { at: new Date().toISOString(), results: [{ id: 'a', ok: true, name: 'Desligar Copilot' }, { id: 'b', ok: false, name: 'Widgets', error: 'bloqueado por política' }], freed: 2.1e9, ram: { before: 1e10, after: 1.3e10 }, restore: { ok: true }, needsReboot: true }; },
     'maint:run': () => ({ ok: true, steps: [] }),
     'cfg:get': () => window.__cfg, 'cfg:set': p => Object.assign(window.__cfg, p, p.overlay ? { overlay: { ...window.__cfg.overlay, ...p.overlay, metrics: { ...window.__cfg.overlay.metrics, ...(p.overlay.metrics || {}) } } } : {}),
-    'sys:info': () => ({ hw, admin: false, win: true, packaged: false, version: '1.0.0', dataDir: 'C:\\Users\\voce\\AppData\\Roaming\\AfinaPC' }), 'sys:hw': () => hw,
+    'sys:info': () => ({ hw, admin: false, win: true, packaged: false, version: '1.1.0', user: 'Voce', host: 'PC-TESTE', dataDir: 'C:\\Users\\voce\\AppData\\Roaming\\AfinaPC' }), 'sys:hw': () => hw,
     'tweaks:list': list, 'tweaks:details': id => ({ id, name: 'X', desc: 'd', lines: ['Registro: HKCU\\A = 1'] }),
     'tweaks:apply': ids => ids.map(id => (st[id] = 1, { id, ok: true })), 'tweaks:revert': ids => ids.map(id => (delete st[id], { id, ok: true })),
     'tweaks:recommended': p => list(p).filter(t => !t.on && t.level !== 'optional').map(t => t.id), 'tweaks:history': () => Object.keys(st).map(id => ({ id, at: new Date().toISOString(), name: id, group: 'Geral' })), 'tweaks:revertAll': () => [],
@@ -24,6 +24,7 @@
     'maint:jobs': () => [{ id: 'sfc', name: 'SFC', desc: 'repara', slow: true }, { id: 'dns', name: 'DNS', desc: 'limpa' }],
     'profiles:list': () => ({ builtin: [{ id: 'equilibrado', name: 'Equilibrado', icon: 'scale', bullets: ['Só essenciais', 'Sem telemetria'], count: 14 }, { id: 'desempenho', name: 'Desempenho', icon: 'gauge', bullets: ['a', 'b'], count: 40 }, { id: 'jogos', name: 'Jogos', icon: 'gamepad-2', bullets: ['a'], count: 47 }, { id: 'economia', name: 'Economia', icon: 'battery', bullets: ['a'], count: 0, revert: true }, { id: 'noai', name: 'Sem IA', icon: 'bot-off', bullets: ['c'], count: 8 }, { id: 'default', name: 'Padrão do Windows', icon: 'rotate-ccw', bullets: ['d'], count: 0, revert: true, danger: true }], custom: [{ name: 'Meu', ids: ['kb_sticky'] }] }),
     'games:list': () => [{ id: 'steam:1', store: 'Steam', name: 'It Takes Two', settings: {} }, { id: 'epic:2', store: 'Epic', name: 'League of Legends', settings: { fso: true } }, { id: 'exe:c', store: 'Adicionado', name: 'FC27', settings: {} }],
+    'games:cover': () => null, 'games:play': () => true, 'games:setting': (id, k, v) => ({ [k]: v }),
     'apps:list': () => window.__apps, 'apps:installed': () => ({ ok: true, ids: ['Discord.Discord', 'Git.Git'] }),
     'clean:scan': () => ({ items: [{ id: 'tmpuser', name: 'Temporários do usuário', desc: 'x', bytes: 1.2e6 }, { id: 'browsers', name: 'Cache dos navegadores', desc: 'y', bytes: 1.6e9 }], free: 250.8e9, total: 475.8e9, last: null }),
     'startup:list': () => [{ name: 'EpicGamesLauncher', cmd: '"C:\\Program Files\\Epic\\x.exe" -silent', loc: 'HKCU', enabled: true }, { name: 'SecurityHealth', cmd: '%windir%\\system32\\SecurityHealthSystray.exe', loc: 'HKLM', enabled: false }],
@@ -44,5 +45,6 @@
     call: async (n, ...a) => { if (!H[n]) throw new Error('mock sem ' + n); return H[n](...a); },
     on: (e, cb) => { (listeners[e] = listeners[e] || []).push(cb); return () => { listeners[e] = listeners[e].filter(x => x !== cb); }; },
   };
-  setInterval(() => (listeners['sampler:data'] || []).forEach(cb => cb({ cpu: 16, gpu: 41, ram: 33, cpuT: 58, gpuT: 51, mhz: 4700, vram: 3.2e9 })), 800);
+  let k = 0; const wave = (base, amp, f) => Math.round(base + amp * Math.sin(k / f) + amp * .4 * Math.sin(k / (f * .37)));
+  setInterval(() => { k++; (listeners['sampler:data'] || []).forEach(cb => cb({ cpu: wave(24, 12, 4), gpu: wave(45, 18, 6), ram: wave(36, 3, 9), ramUsed: 8.9e9, ramTotal: 25.6e9, cpuT: wave(52, 5, 7), gpuT: 51, mhz: 3700, vram: 3.2e9, disk: wave(20, 14, 3), down: wave(420, 300, 5) * 1000, up: wave(60, 30, 4) * 1000 })); }, window.__TICK__ || 800);
 })();

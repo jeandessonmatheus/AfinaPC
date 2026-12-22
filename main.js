@@ -24,7 +24,7 @@ function send(ch, p) {
 function startSampler() {
   samplerUsers++;
   if (sampler || !U.isWin) return;
-  sampler = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', U.psPath('sampler.ps1')], { windowsHide: true });
+  const proc = sampler = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', U.psPath('sampler.ps1')], { windowsHide: true });
   let buf = '';
   sampler.stdout.on('data', d => {
     buf += d.toString('utf8'); let i;
@@ -33,7 +33,7 @@ function startSampler() {
       if (line.startsWith('{')) { try { onSample(JSON.parse(line)); } catch { /* linha incompleta */ } }
     }
   });
-  sampler.on('exit', () => { sampler = null; });
+  proc.on('exit', () => { if (sampler === proc) sampler = null; });
 }
 function stopSampler() {
   samplerUsers = Math.max(0, samplerUsers - 1);
@@ -162,7 +162,7 @@ function listClips() {
 // ───────────── Janela principal ─────────────
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 980, minHeight: 640, show: !startHidden, backgroundColor: '#11111B',
+    width: 1280, height: 820, minWidth: 980, minHeight: 640, show: !startHidden, backgroundColor: '#080817',
     title: 'AfinaPC', autoHideMenuBar: true, icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
