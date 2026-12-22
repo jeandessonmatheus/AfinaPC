@@ -1,0 +1,31 @@
+# AfinaPC
+
+Otimizador e mantenedor de Windows **gratuito**, sem conta, sem assinatura, sem anúncios e sem telemetria.
+
+## O que ele faz
+- **Otimização completa**: um clique aplica os ajustes essenciais e recomendados, limpa o lixo e libera RAM, com ponto de restauração antes.
+- **Debloat, Windows, Mouse, Teclado, GPU**: cerca de 70 ajustes, cada um com explicação, aviso do que se perde e botão Desfazer.
+- **Defender e IA**: desliga Copilot, Recall, Clique para Fazer e a IA do Paint, Bloco de Notas, Edge e pesquisa.
+- **Perfis**: pacotes prontos (Básico, Sem IA, Padrão do Windows) e perfis seus, exportáveis.
+- **Manutenção**: SFC, DISM, CHKDSK, rede, áudio, Explorer, fila de impressão, Windows Update, TRIM e a Revisão semanal.
+- **Limpeza**, **Memória**, **Inicialização**, **Meu PC**, **Check-up** (21 verificações) e **Restauração**.
+- **Jogos**: encontra jogos da Steam e da Epic, "Preparar e jogar" e ajustes por jogo.
+- **Instalar apps**: mais de 80 programas pelo winget, de uma vez.
+- **Overlay de jogo**: CPU, GPU, RAM, temperaturas e FPS (com PresentMon) por cima do jogo, com atalho.
+- **Ferramentas**: teste de mouse, de monitor (movimento, pixels mortos, vazamento de luz), de velocidade, perda de pacotes e comparador de placas de vídeo.
+
+## Como usar (desenvolvimento)
+1. Instale o [Node.js LTS](https://nodejs.org).
+2. Abra o **PowerShell como Administrador** nesta pasta.
+3. `npm install` e depois `npm start`.
+
+## Gerar o instalador
+`npm run dist` cria em `dist/` um instalador e uma versão portátil. O app pede permissão de administrador ao abrir, porque mexe em configurações do sistema.
+
+## FPS no overlay
+O FPS usa o PresentMon, ferramenta gratuita da Intel. Use o botão na página Overlay ou coloque o `PresentMon*.exe` em `%APPDATA%\AfinaPC\tools`.
+
+## Segurança
+Tudo o que o app muda fica registrado e pode ser desfeito em **Restauração**. Ele nunca desliga o antivírus nem o Windows Update à força.
+
+Licença: MIT. Ícones: Lucide (ISC). Fonte: Inter (SIL Open Font License).

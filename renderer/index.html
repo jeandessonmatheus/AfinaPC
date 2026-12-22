@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="rosa">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://speed.cloudflare.com; font-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AfinaPC</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <aside class="side">
+    <div class="brand"><img src="../build/icon.png" alt=""><div><b>AfinaPC</b><small>Grátis · sem conta</small></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <button class="icon-btn" id="collapse" data-tip="Recolher menu" aria-label="Recolher menu"></button>
+      <span class="ver" id="ver"></span>
+      <button class="icon-btn" id="themebtn" data-tip="Tema claro/escuro" aria-label="Alternar tema"></button>
+      <button class="icon-btn" id="setbtn" data-tip="Configurações" aria-label="Configurações"></button>
+    </div>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+<div class="toasts" id="toasts"></div>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+# AfinaPC — guia para o Claude Code
+
+Otimizador e mantenedor de Windows **gratuito e de código aberto** (Electron + Node.js, sem frameworks no front).
+Identidade própria: nome AfinaPC, tema esmeralda, ícone de três sliders. **Não copiar nome, logo, textos ou visual
+de produtos comerciais** (o projeto nasceu como alternativa grátis a um otimizador pago; só a *funcionalidade* é inspirada).
+
+Idioma da interface e dos comentários: **português do Brasil**.
+
+## Como rodar
+
+```powershell
+npm install
+npm start          # roda em modo dev; abra o terminal como Administrador para os ajustes funcionarem
+npm run check      # valida o catálogo de ajustes (ids únicos, campos obrigatórios)
+npm run dist       # gera instalador NSIS + versão portátil em dist/ (pede admin ao abrir)
+```
+
+Teste da interface sem Windows (usa backend simulado): `node test/ui-test.js <pasta-para-prints>` (precisa do `playwright`).
+
+## Arquitetura
+
+```
+main.js            Janela, bandeja, overlay (janela transparente click-through), atalho global, sampler, IPC
+preload.js         Ponte segura: window.afina.call(nome, ...args) e window.afina.on(evento, cb)
+src/util.js        run()/ps()/psFile() (execFile, sem shell), reg add/delete, JSON em userData, isAdmin
+src/tweaks.js      CATÁLOGO de ~70 ajustes + motor de aplicar/desfazer (guarda valores anteriores em applied.json)
+src/handlers.js    Todas as chamadas da interface: manutenção, limpeza, RAM, inicialização, check-up, jogos,
+                   winget, rede, Defender, perfis, Boost, config
+src/fps.js         FPS opcional via PresentMon (Intel). Sem ele, overlay mostra "—" no FPS
+ps/*.ps1           Scripts PowerShell (somente ASCII! o PS 5.1 lê arquivos sem BOM como ANSI)
+renderer/          index.html + app.js (todas as páginas) + styles.css; overlay.html/overlay.js
+data/apps.json     Lista de apps do winget (id, nome, categoria, código aberto)
+data/gpus.json     Desempenho relativo APROXIMADO das placas (RTX 4090 = 100). Editável
+test/              mock.js (backend falso), ui-test.js (Playwright), check.js
+```
+
+### Regras de segurança (manter)
+- O renderer **nunca** manda comandos: só nomes de chamada da lista em `handlers.js`. Ids de ajuste, apps (winget)
+  e categorias de limpeza são validados contra listas fixas. Destinos de rede passam por regex.
+- `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, CSP no HTML, `validSender` no IPC.
+- Processos externos com `execFile`/`spawn` e argumentos em array. Strings em PowerShell passam por `U.psq()`.
+- O app nunca desliga o antivírus nem o Windows Update à força; "Liberar no Defender" só exclui a pasta do app.
+
+### Formato de um ajuste (src/tweaks.js)
+```js
+add({ id, pages: ['windows'], level: 'essential'|'recommended'|'optional', group, tags: ['FPS','INPUT LAG','REDE','PRIVACIDADE','IA','LIMPO'],
+  name, desc, warn, reboot, lap /* gasta bateria */,
+  regs: [r(hiveKey, valueName, 'REG_DWORD'|'REG_SZ', on, offPadrao|null)],
+  services: [{ n, onMode: 'Manual'|'Disabled', cfgOn: 'demand'|'disabled', stop }],
+  tasks: [{ p: '\\Microsoft\\Windows\\...\\', n }],
+  pc: [{ sub, set, on, off }],      // powercfg no plano ativo (AC e DC)
+  custom: 'nomeEmCUSTOM', post: 'explorer'|'mouse' })
+```
+Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor anterior gravado; sem histórico, usa `off`.
+
+## Sistema visual (redesign v1.1)
+
+- Tema padrão **rosa** (escuro) e **rosa-claro**, com os tokens em `renderer/styles.css` (`:root`). Paleta oficial:
+  fundo `#11111B`, secundário `#211A30`, cards `#1B1B29`, rosa `#F052A2`, rosa suave `#E8A5CE`, texto `#FFFFFF`,
+  texto secundário `#A8A3B8`, bordas `#343044`. Temas extras: esmeralda, grafite, claro.
+- Ícones **Lucide** embutidos em `renderer/icons.js` (gerado do pacote `lucide-static`, licença ISC). Use `icon('nome', tamanho)`.
+  Para incluir um ícone novo, copie o conteúdo interno do SVG do pacote para o objeto `window.LUCIDE`.
+- Fonte **Inter** local em `renderer/fonts/` (OFL). Sem CDN: a CSP bloqueia recursos externos.
+- Componentes em `app.js`: `head()`, `card()`, `cardTitle()`, `sw()` (switch), `btn()`, `ring()`, `spark()` (gráfico SVG),
+  `toast()`, `modal()`/`confirmBox()`, `skeleton()` (carregamento), `empty()`, `searchBox()`, `logBox()`.
+- Transição de página (`.page-enter`), skeleton enquanto carrega, tooltips por `data-tip`, toasts com ícone.
+- Regras do redesign: nada de botão falso ou dado inventado. A "Saúde" do Painel é calculada só com dados reais
+  (ajustes recomendados ativos, espaço em disco, uso de RAM, data da última manutenção) e mostra os critérios.
+
+### Funções adicionadas no redesign
+- `ps/input.ps1` + `input:get/set`: velocidade do ponteiro, linhas por rolagem, duplo clique, atraso e velocidade de
+  repetição do teclado via `SystemParametersInfo` (persistente, flag 3). **Não testado em Windows.**
+- `appx:list/remove`: remove apps pré-instalados da Microsoft (lista fixa `BLOAT` em handlers.js), só da conta atual.
+  Não tem desfazer (reinstala pela Store); a interface avisa e pede confirmação.
+- Perfis Equilibrado, Desempenho, Jogos, Economia (+ Sem IA e Padrão do Windows) em `profileIds()`.
+- Históricos: `maint-history.json`, `startup-history.json`, `clean-history.json`, `appx-history.json` em userData.
+- Eventos `job:step` (etapas em tempo real) para Otimização completa, Manutenção e Instalar apps.
+- Jogos: opção por jogo "Perfil de desempenho: Jogos" (aplica o perfil antes de abrir).
+
+## O que foi validado e o que NÃO foi
+
+Validado no Linux (sem Windows): sintaxe de todos os .js, catálogo sem ids duplicados, as 25 telas abrindo sem erro
+com backend simulado, interações principais (alternar ajuste, aplicar recomendados, perda de pacotes, check-up,
+teste de monitor, troca de tema).
+
+**Ainda não rodou em Windows de verdade.** Primeira tarefa: rodar `npm start` como administrador e passar por
+cada página. Pontos com maior chance de ajuste:
+1. `ps/display.ps1` (taxa de atualização máxima via ChangeDisplaySettingsEx) — testar com 2 monitores.
+2. `ps/sampler.ps1` — contadores CIM de GPU (`Win32_PerfFormattedData_GPUPerformanceCounters_*`) e temperatura.
+   A temperatura da CPU por `MSAcpi_ThermalZoneTemperature` não funciona em muitos PCs; avaliar um driver/biblioteca melhor.
+3. `src/fps.js` — os argumentos de linha de comando do PresentMon 2.x (`--process_name`, `--output_stdout`...) e o id
+   do winget `Intel.PresentMon.Console` não foram confirmados.
+4. `readall.ps1` / `checkup.ps1` / `startup-list.ps1` — conferir saída JSON com 0 ou 1 item (o código já normaliza com `[].concat`).
+5. Detecção de jogos da Epic (`.item` em ProgramData) e da Steam (`libraryfolders.vdf`).
+6. Valores de registro de políticas novas (Paint, Bloco de Notas, Click to Do, Recall) — confirmar nas builds atuais do Windows 11.
+
+## Próximos passos sugeridos
+- [ ] Testar tudo em Windows 10 e 11 como administrador e corrigir o que falhar.
+- [ ] **Clipes** (gravar os últimos segundos do jogo): não implementado. Ideia: baixar FFmpeg sob demanda (com hash
+      conferido), capturar com `ddagrab`/`gdigrab` em segmentos rotativos e juntar no atalho. Enquanto isso, a página
+      Instalar apps oferece OBS Studio (tem "replay buffer").
+- [ ] Idiomas (inglês/espanhol): extrair textos do app.js para um dicionário.
+- [ ] Assinatura do executável e atualização automática (electron-updater + GitHub Releases).
+- [ ] Testes automatizados do motor de ajustes com `reg.exe` simulado.

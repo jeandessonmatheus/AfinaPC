@@ -1,0 +1,294 @@
+[
+ {
+  "name": "GeForce RTX 5090",
+  "score": 128
+ },
+ {
+  "name": "GeForce RTX 4090",
+  "score": 100
+ },
+ {
+  "name": "GeForce RTX 5080",
+  "score": 82
+ },
+ {
+  "name": "Radeon RX 7900 XTX",
+  "score": 79
+ },
+ {
+  "name": "GeForce RTX 4080 Super",
+  "score": 77
+ },
+ {
+  "name": "GeForce RTX 4080",
+  "score": 75
+ },
+ {
+  "name": "GeForce RTX 5070 Ti",
+  "score": 74
+ },
+ {
+  "name": "Radeon RX 9070 XT",
+  "score": 72
+ },
+ {
+  "name": "Radeon RX 7900 XT",
+  "score": 70
+ },
+ {
+  "name": "GeForce RTX 4070 Ti Super",
+  "score": 66
+ },
+ {
+  "name": "Radeon RX 9070",
+  "score": 66
+ },
+ {
+  "name": "GeForce RTX 3090 Ti",
+  "score": 64
+ },
+ {
+  "name": "GeForce RTX 3090",
+  "score": 58
+ },
+ {
+  "name": "GeForce RTX 4070 Ti",
+  "score": 60
+ },
+ {
+  "name": "GeForce RTX 5070",
+  "score": 59
+ },
+ {
+  "name": "Radeon RX 6950 XT",
+  "score": 56
+ },
+ {
+  "name": "GeForce RTX 3080 Ti",
+  "score": 56
+ },
+ {
+  "name": "Radeon RX 7900 GRE",
+  "score": 56
+ },
+ {
+  "name": "GeForce RTX 4070 Super",
+  "score": 56
+ },
+ {
+  "name": "Radeon RX 6900 XT",
+  "score": 52
+ },
+ {
+  "name": "Radeon RX 7800 XT",
+  "score": 52
+ },
+ {
+  "name": "GeForce RTX 3080",
+  "score": 51
+ },
+ {
+  "name": "Radeon RX 6800 XT",
+  "score": 49
+ },
+ {
+  "name": "GeForce RTX 4070",
+  "score": 49
+ },
+ {
+  "name": "Radeon RX 7700 XT",
+  "score": 44
+ },
+ {
+  "name": "Radeon RX 6800",
+  "score": 43
+ },
+ {
+  "name": "GeForce RTX 3070 Ti",
+  "score": 42
+ },
+ {
+  "name": "GeForce RTX 5060 Ti",
+  "score": 45
+ },
+ {
+  "name": "GeForce RTX 2080 Ti",
+  "score": 41
+ },
+ {
+  "name": "Radeon RX 9060 XT",
+  "score": 40
+ },
+ {
+  "name": "GeForce RTX 3070",
+  "score": 39
+ },
+ {
+  "name": "GeForce RTX 3060 Ti",
+  "score": 37
+ },
+ {
+  "name": "Radeon RX 6750 XT",
+  "score": 36
+ },
+ {
+  "name": "GeForce RTX 4060 Ti",
+  "score": 36
+ },
+ {
+  "name": "GeForce RTX 5060",
+  "score": 34
+ },
+ {
+  "name": "GeForce RTX 2080 Super",
+  "score": 32
+ },
+ {
+  "name": "GeForce RTX 2080",
+  "score": 31
+ },
+ {
+  "name": "GeForce RTX 4060",
+  "score": 27
+ },
+ {
+  "name": "Arc B580",
+  "score": 27
+ },
+ {
+  "name": "Radeon RX 7600 XT",
+  "score": 29
+ },
+ {
+  "name": "GeForce RTX 2070 Super",
+  "score": 29
+ },
+ {
+  "name": "GeForce GTX 1080 Ti",
+  "score": 28
+ },
+ {
+  "name": "Radeon RX 6700 XT",
+  "score": 33
+ },
+ {
+  "name": "GeForce RTX 2070",
+  "score": 26
+ },
+ {
+  "name": "Arc A770",
+  "score": 25
+ },
+ {
+  "name": "Radeon RX 7600",
+  "score": 25
+ },
+ {
+  "name": "Radeon RX 6650 XT",
+  "score": 25
+ },
+ {
+  "name": "GeForce RTX 3060 12 GB",
+  "score": 24
+ },
+ {
+  "name": "GeForce RTX 2060 Super",
+  "score": 25
+ },
+ {
+  "name": "Radeon RX 6600 XT",
+  "score": 23
+ },
+ {
+  "name": "Radeon RX 6600",
+  "score": 21
+ },
+ {
+  "name": "GeForce RTX 2060",
+  "score": 21
+ },
+ {
+  "name": "GeForce GTX 1080",
+  "score": 22
+ },
+ {
+  "name": "GeForce RTX 3050",
+  "score": 17
+ },
+ {
+  "name": "GeForce GTX 1070 Ti",
+  "score": 19
+ },
+ {
+  "name": "GeForce GTX 1070",
+  "score": 17
+ },
+ {
+  "name": "GeForce GTX 1660 Ti",
+  "score": 16
+ },
+ {
+  "name": "GeForce GTX 1660 Super",
+  "score": 15
+ },
+ {
+  "name": "GeForce GTX 1660",
+  "score": 14
+ },
+ {
+  "name": "Radeon RX 5700 XT",
+  "score": 24
+ },
+ {
+  "name": "Radeon RX 5700",
+  "score": 21
+ },
+ {
+  "name": "Radeon RX 5600 XT",
+  "score": 17
+ },
+ {
+  "name": "Radeon RX 590",
+  "score": 13
+ },
+ {
+  "name": "Radeon RX 580",
+  "score": 11
+ },
+ {
+  "name": "GeForce GTX 1060 6 GB",
+  "score": 11
+ },
+ {
+  "name": "GeForce GTX 1650 Super",
+  "score": 11
+ },
+ {
+  "name": "GeForce GTX 1650",
+  "score": 8
+ },
+ {
+  "name": "GeForce GTX 1050 Ti",
+  "score": 6
+ },
+ {
+  "name": "Radeon RX 570",
+  "score": 10
+ },
+ {
+  "name": "Radeon RX 6500 XT",
+  "score": 10
+ },
+ {
+  "name": "Radeon RX 6400",
+  "score": 7
+ },
+ {
+  "name": "GeForce GTX 1050",
+  "score": 5
+ },
+ {
+  "name": "Radeon RX 560",
+  "score": 5
+ }
+]

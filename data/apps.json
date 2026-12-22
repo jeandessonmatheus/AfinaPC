@@ -1,0 +1,524 @@
+[
+ {
+  "id": "Google.Chrome",
+  "name": "Google Chrome",
+  "cat": "Navegadores",
+  "oss": false
+ },
+ {
+  "id": "Mozilla.Firefox",
+  "name": "Firefox",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "Brave.Brave",
+  "name": "Brave",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "Opera.Opera",
+  "name": "Opera",
+  "cat": "Navegadores",
+  "oss": false
+ },
+ {
+  "id": "Vivaldi.Vivaldi",
+  "name": "Vivaldi",
+  "cat": "Navegadores",
+  "oss": false
+ },
+ {
+  "id": "LibreWolf.LibreWolf",
+  "name": "LibreWolf",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "Discord.Discord",
+  "name": "Discord",
+  "cat": "Comunicação",
+  "oss": false
+ },
+ {
+  "id": "Telegram.TelegramDesktop",
+  "name": "Telegram",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.Teams",
+  "name": "Microsoft Teams",
+  "cat": "Comunicação",
+  "oss": false
+ },
+ {
+  "id": "SlackTechnologies.Slack",
+  "name": "Slack",
+  "cat": "Comunicação",
+  "oss": false
+ },
+ {
+  "id": "Zoom.Zoom",
+  "name": "Zoom",
+  "cat": "Comunicação",
+  "oss": false
+ },
+ {
+  "id": "OpenWhisperSystems.Signal",
+  "name": "Signal",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Mozilla.Thunderbird",
+  "name": "Thunderbird",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Element.Element",
+  "name": "Element",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Viber.Viber",
+  "name": "Viber",
+  "cat": "Comunicação",
+  "oss": false
+ },
+ {
+  "id": "Git.Git",
+  "name": "Git",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "GitHub.cli",
+  "name": "GitHub CLI",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "GitHub.GitHubDesktop",
+  "name": "GitHub Desktop",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.VisualStudioCode",
+  "name": "Visual Studio Code",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "OpenJS.NodeJS.LTS",
+  "name": "Node.js LTS",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "OpenJS.NodeJS",
+  "name": "Node.js (atual)",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Python.Python.3.13",
+  "name": "Python 3.13",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Docker.DockerDesktop",
+  "name": "Docker Desktop",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "Postman.Postman",
+  "name": "Postman",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "Neovim.Neovim",
+  "name": "Neovim",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "GoLang.Go",
+  "name": "Go",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Rustlang.Rustup",
+  "name": "Rust (rustup)",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.WindowsTerminal",
+  "name": "Windows Terminal",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "JetBrains.Toolbox",
+  "name": "JetBrains Toolbox",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "Anysphere.Cursor",
+  "name": "Cursor",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "Kitware.CMake",
+  "name": "CMake",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "EclipseAdoptium.Temurin.21.JDK",
+  "name": "Java 21 (Temurin)",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Adobe.Acrobat.Reader.64-bit",
+  "name": "Adobe Acrobat Reader",
+  "cat": "Documentos",
+  "oss": false
+ },
+ {
+  "id": "TheDocumentFoundation.LibreOffice",
+  "name": "LibreOffice",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "Notepad++.Notepad++",
+  "name": "Notepad++",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "Obsidian.Obsidian",
+  "name": "Obsidian",
+  "cat": "Documentos",
+  "oss": false
+ },
+ {
+  "id": "SumatraPDF.SumatraPDF",
+  "name": "SumatraPDF",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "Valve.Steam",
+  "name": "Steam",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "EpicGames.EpicGamesLauncher",
+  "name": "Epic Games Launcher",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "GOG.Galaxy",
+  "name": "GOG Galaxy",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "Ubisoft.Connect",
+  "name": "Ubisoft Connect",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "ElectronicArts.EADesktop",
+  "name": "EA app",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "Blizzard.BattleNet",
+  "name": "Battle.net",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "Playnite.Playnite",
+  "name": "Playnite",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "HeroicGamesLauncher.HeroicGamesLauncher",
+  "name": "Heroic Games Launcher",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "VideoLAN.VLC",
+  "name": "VLC",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "OBSProject.OBSStudio",
+  "name": "OBS Studio",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Spotify.Spotify",
+  "name": "Spotify",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "Audacity.Audacity",
+  "name": "Audacity",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "HandBrake.HandBrake",
+  "name": "HandBrake",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Gyan.FFmpeg",
+  "name": "FFmpeg",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "XBMCFoundation.Kodi",
+  "name": "Kodi",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Plex.Plex",
+  "name": "Plex",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "ShareX.ShareX",
+  "name": "ShareX",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "7zip.7zip",
+  "name": "7-Zip",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "voidtools.Everything",
+  "name": "Everything (busca)",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.PowerToys",
+  "name": "PowerToys",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "BleachBit.BleachBit",
+  "name": "BleachBit",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "WinDirStat.WinDirStat",
+  "name": "WinDirStat",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "AutoHotkey.AutoHotkey",
+  "name": "AutoHotkey",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "qBittorrent.qBittorrent",
+  "name": "qBittorrent",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Bitwarden.Bitwarden",
+  "name": "Bitwarden",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "KeePassXCTeam.KeePassXC",
+  "name": "KeePassXC",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Rufus.Rufus",
+  "name": "Rufus",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "AnyDeskSoftware.AnyDesk",
+  "name": "AnyDesk",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "TeamViewer.TeamViewer",
+  "name": "TeamViewer",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Tailscale.Tailscale",
+  "name": "Tailscale",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "CPUID.CPU-Z",
+  "name": "CPU-Z",
+  "cat": "Ferramentas Pro",
+  "oss": false
+ },
+ {
+  "id": "CPUID.HWMonitor",
+  "name": "HWMonitor",
+  "cat": "Ferramentas Pro",
+  "oss": false
+ },
+ {
+  "id": "TechPowerUp.GPU-Z",
+  "name": "GPU-Z",
+  "cat": "Ferramentas Pro",
+  "oss": false
+ },
+ {
+  "id": "REALiX.HWiNFO",
+  "name": "HWiNFO",
+  "cat": "Ferramentas Pro",
+  "oss": false
+ },
+ {
+  "id": "CrystalDewWorld.CrystalDiskInfo",
+  "name": "CrystalDiskInfo",
+  "cat": "Ferramentas Pro",
+  "oss": true
+ },
+ {
+  "id": "CrystalDewWorld.CrystalDiskMark",
+  "name": "CrystalDiskMark",
+  "cat": "Ferramentas Pro",
+  "oss": true
+ },
+ {
+  "id": "Guru3D.Afterburner",
+  "name": "MSI Afterburner",
+  "cat": "Ferramentas Pro",
+  "oss": false
+ },
+ {
+  "id": "Guru3D.RTSS",
+  "name": "RivaTuner (RTSS)",
+  "cat": "Ferramentas Pro",
+  "oss": false
+ },
+ {
+  "id": "Wagnardsoft.DisplayDriverUninstaller",
+  "name": "Display Driver Uninstaller",
+  "cat": "Ferramentas Pro",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.Sysinternals.ProcessExplorer",
+  "name": "Process Explorer",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.Sysinternals.Autoruns",
+  "name": "Autoruns",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.Sysinternals.ProcessMonitor",
+  "name": "Process Monitor",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.DirectX",
+  "name": "DirectX (runtime)",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.VCRedist.2015+.x64",
+  "name": "Visual C++ Redistributable (x64)",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Jellyfin.Server",
+  "name": "Jellyfin Server",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "Plex.PlexMediaServer",
+  "name": "Plex Media Server",
+  "cat": "Auto-hospedados",
+  "oss": false
+ },
+ {
+  "id": "Syncthing.Syncthing",
+  "name": "Syncthing",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "Nextcloud.NextcloudDesktop",
+  "name": "Nextcloud Desktop",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "LizardByte.Sunshine",
+  "name": "Sunshine (streaming de jogos)",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "MoonlightGameStreamingProject.Moonlight",
+  "name": "Moonlight",
+  "cat": "Auto-hospedados",
+  "oss": true
+ }
+]
