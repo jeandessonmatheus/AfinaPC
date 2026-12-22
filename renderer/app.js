@@ -77,6 +77,35 @@ function modal(title, body, buttons = [{ label: 'Fechar', value: null }]) {
 }
 const confirmBox = (title, text, okLabel = 'Confirmar', cls = 'primary') => modal(title, el('p', {}, text), [{ label: 'Cancelar', value: false, cls: 'ghost' }, { label: okLabel, value: true, cls }]);
 
+const TOUR = [
+  ['sparkles', 'Bem-vindo ao AfinaPC', 'Otimizador de Windows gratuito e de código aberto. Tudo o que ele muda fica no histórico e pode ser desfeito em Restauração.'],
+  ['rocket', 'Otimização completa', 'Um clique aplica os ajustes recomendados, limpa arquivos e libera memória. Comece por aqui se quiser o caminho rápido.'],
+  ['package-x', 'Debloat e Windows', 'Desligue telemetria, recursos e apps de fábrica que você não usa. Cada ajuste tem botão Desfazer.'],
+  ['gauge', 'Overlay, Clipes e Cores', 'Veja CPU/GPU/FPS por cima do jogo, guarde os últimos segundos da partida e ajuste as cores da tela.'],
+  ['shield-check', 'Sem pegadinha', 'Sem conta, sem assinatura, sem anúncios, sem telemetria. Abra como administrador para os ajustes funcionarem.'],
+];
+function startTour() {
+  let i = 0;
+  const bg = el('div', { class: 'modal-bg' });
+  const body = el('div', { class: 'modal tour' });
+  function draw() {
+    const [ic, title, text] = TOUR[i];
+    const last = i === TOUR.length - 1;
+    body.replaceChildren(
+      el('div', { class: 'tour-ico' }, icon(ic, 34)),
+      el('header', { style: { border: 0, fontSize: '19px' } }, title),
+      el('div', { class: 'body' }, el('p', {}, text)),
+      el('div', { class: 'tour-dots' }, TOUR.map((_, k) => el('i', { class: k === i ? 'on' : '' }))),
+      el('footer', {},
+        btn('Pular', 'ghost', finish),
+        el('div', { class: 'grow' }),
+        i > 0 ? btn('Voltar', '', () => { i--; draw(); }) : null,
+        btn(last ? 'Começar' : 'Próximo', 'primary', () => { if (last) finish(); else { i++; draw(); } })));
+  }
+  function finish() { bg.remove(); api('cfg:set', { seenTour: true }).then(c => { S.cfg = c; }); }
+  bg.append(body); document.body.append(bg); draw();
+}
+
 async function busy(btn, fn) {
   const kids = [...btn.childNodes]; btn.disabled = true;
   btn.replaceChildren(el('span', { class: 'spin' }), ' ' + btn.textContent.trim());
@@ -1303,7 +1332,8 @@ PAGES.config = async root => {
     el('div', { class: 'grid two' },
       card({}, cardTitle('sparkles', 'Aparência'),
         row('Tema', null, seg(cfg.theme, [['rosa', 'Rosa'], ['rosa-claro', 'Rosa claro'], ['esmeralda', 'Esmeralda'], ['grafite', 'Grafite'], ['claro', 'Claro']], v => set({ theme: v }))),
-        row('Efeitos visuais', 'Animações e transições. Desligue em PCs mais fracos.', toggle('effects'))),
+        row('Efeitos visuais', 'Animações e transições. Desligue em PCs mais fracos.', toggle('effects')),
+        row('Apresentação', 'Rever o passeio rápido pelas funções do app.', btn('Rever', '', startTour, 'presentation'))),
       card({}, cardTitle('power', 'Inicialização'),
         row('Iniciar com o Windows (na bandeja)', 'Abre escondido ao entrar no Windows, já como administrador, para o overlay ficar pronto.', toggle('startWithWindows', v => api('sys:autostart', v))),
         row('Ao fechar, continuar na bandeja', 'Mantém a tecla do overlay funcionando com a janela fechada. Para sair de vez, use "Sair" no ícone da bandeja.', toggle('closeToTray'))),
@@ -1331,4 +1361,5 @@ PAGES.config = async root => {
   $('#ver').textContent = S.info ? 'v' + S.info.version : '';
   renderBanner();
   go('painel');
+  if (S.cfg && !S.cfg.seenTour) startTour();
 })();
