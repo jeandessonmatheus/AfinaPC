@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTS = new Set(['job:log', 'job:done', 'job:step', 'sampler:data', 'overlay:settings', 'toast']);
+const EVENTS = new Set(['job:log', 'job:done', 'job:step', 'sampler:data', 'overlay:settings', 'toast', 'clips:saved', 'clips:state']);
 
 contextBridge.exposeInMainWorld('afina', {
   call: (name, ...args) => ipcRenderer.invoke('api', name, ...args),

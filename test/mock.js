@@ -34,6 +34,9 @@
     'net:packets': () => ({ packets: Array.from({ length: 150 }, (_, i) => ({ i, ms: i % 37 === 0 ? -1 : 20 + (i % 9) * 3 + (i % 50 === 0 ? 240 : 0) })) }),
     'color:get': () => ({ enabled: false, saved: {}, monitors: [{ dev: '\\\\.\\DISPLAY1', name: 'AOC 27G2G8 (240 Hz)', primary: true }, { dev: '\\\\.\\DISPLAY2', name: 'Dell S2721', primary: false }], def: { bright: 1, contrast: 1, gamma: 1, temp: 0 } }),
     'color:apply': () => ({ ok: true }), 'color:reset': () => ({ ok: true }), 'color:resetAll': () => ({ ok: true }),
+    'clips:status': () => ({ ffmpeg: 'C:\\ffmpeg\\bin\\ffmpeg.exe', running: false, outDir: 'C:\\Users\\voce\\Videos\\AfinaPC', cfg: { enabled: false, seconds: 30, fps: 30, segment: 5, key: 'Alt+F10', folder: null } }),
+    'clips:installFfmpeg': () => ({ ok: true, ffmpeg: 'C:\\ffmpeg\\bin\\ffmpeg.exe' }), 'clips:start': () => ({ ok: true, running: true }), 'clips:stop': () => ({ ok: true, running: false }),
+    'clips:save': () => ({ ok: true, file: 'clipe.mp4' }), 'clips:list': () => [{ name: 'clipe-2026.mp4', path: 'x', size: 4.2e7, at: new Date().toISOString() }], 'clips:open': () => true, 'clips:delete': () => [], 'clips:pickFolder': () => 'C:\\Users\\voce\\Videos\\AfinaPC',
   };
   window.__L = listeners;
   window.afina = {

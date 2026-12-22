@@ -51,6 +51,9 @@ function ago(iso) {
 const S = { cfg: null, info: null, page: 'painel', cleanups: [], hist: [], lastSample: null };
 // Histórico de desempenho desta sessão (amostras reais do monitor, 1 por segundo, até 10 min)
 onEvt('sampler:data', s => { S.lastSample = s; S.hist.push({ t: Date.now(), cpu: s.cpu, gpu: s.gpu, ram: s.ram }); if (S.hist.length > 600) S.hist.shift(); });
+onEvt('toast', m => toast(m.msg, m.kind || ''));
+onEvt('clips:saved', () => { if (S.page === 'clipes') go('clipes'); });
+onEvt('clips:state', () => { if (S.page === 'clipes') go('clipes'); });
 
 // ───────────── Componentes ─────────────
 function toast(msg, kind = '') {
@@ -159,7 +162,7 @@ function themeToggle() {
 
 // ───────────── Navegação ─────────────
 const NAV = [
-  ['Principal', [['painel', 'Painel', 'house'], ['manut', 'Manutenção', 'wrench'], ['memoria', 'Memória', 'memory-stick'], ['meupc', 'Meu PC', 'monitor'], ['boost', 'Otimização completa', 'rocket'], ['overlay', 'Overlay de jogo', 'gauge'], ['cores', 'Cores da tela', 'palette']]],
+  ['Principal', [['painel', 'Painel', 'house'], ['manut', 'Manutenção', 'wrench'], ['memoria', 'Memória', 'memory-stick'], ['meupc', 'Meu PC', 'monitor'], ['boost', 'Otimização completa', 'rocket'], ['overlay', 'Overlay de jogo', 'gauge'], ['cores', 'Cores da tela', 'palette'], ['clipes', 'Clipes', 'video']]],
   ['Otimizar', [['debloat', 'Debloat', 'package-x'], ['windows', 'Windows', 'app-window'], ['mouse', 'Mouse', 'mouse'], ['teclado', 'Teclado', 'keyboard'], ['gpu', 'GPU', 'circuit-board'], ['perfis', 'Perfis', 'layout-grid'], ['jogos', 'Jogos', 'gamepad-2'], ['apps', 'Instalar apps', 'download'], ['limpeza', 'Limpeza', 'trash-2'], ['inicializacao', 'Inicialização', 'power']]],
   ['Ferramentas', [['ferramentas', 'Todas as ferramentas', 'wand-sparkles'], ['tmouse', 'Teste do mouse', 'mouse-pointer-click'], ['tmonitor', 'Teste de monitor', 'monitor-check'], ['tvel', 'Teste de velocidade', 'wifi'], ['pacotes', 'Perda de pacotes', 'activity'], ['placas', 'Comparar placas', 'chart-column'], ['defia', 'Defender e IA', 'shield-check'], ['checkup', 'Check-up', 'heart-pulse']]],
   ['Sistema', [['restauracao', 'Restauração', 'history'], ['config', 'Configurações', 'settings']]],
@@ -688,6 +691,52 @@ PAGES.cores = async root => {
     card({ style: { marginBottom: '14px' } }, cardTitle('palette', 'Referência de cor'),
       el('p', { class: 'small muted' }, 'Use para calibrar: todas as faixas de cinza devem ser distintas e o branco não pode “estourar”.'), swatch),
     el('p', { class: 'small dim' }, 'Em algumas telas (HDR ligado, notebooks com software do fabricante) o Windows limita a curva e o efeito fica menor. Para liberar a faixa toda da gama, o registro GdiIcmGammaRange precisa valer 256, mas o AfinaPC não mexe nisso sozinho.'));
+};
+
+// ───────────── Clipes ─────────────
+PAGES.clipes = async root => {
+  const st = await api('clips:status');
+  const cfg = { ...st.cfg };
+  const body = el('div');
+  const listBox = el('div', { class: 'rows' });
+  const log = logBox('clips');
+  async function refreshList() { const l = await api('clips:list').catch(() => []); listBox.replaceChildren(...(l.length ? l.map(c => el('div', { class: 'row hl' }, icon('video', 18), el('div', { class: 'grow' }, el('b', {}, c.name), el('div', { class: 'sub' }, fmtB(c.size) + ' · ' + fmtDate(c.at))), btn('Abrir', 'sm', () => api('clips:open'), 'external-link'), el('button', { class: 'icon-btn', 'data-tip': 'Excluir', onclick: async () => { if (await confirmBox('Excluir clipe', `Excluir "${c.name}"? Não dá para desfazer.`, 'Excluir', 'danger')) { await api('clips:delete', c.name); refreshList(); } } }, icon('trash-2', 16)))) : [empty('video', 'Nenhum clipe salvo ainda.')])); }
+  const saveCfg = async () => api('cfg:set', { clips: cfg });
+  function render() {
+    body.replaceChildren();
+    if (!st.ffmpeg) {
+      const ib = btn('Instalar FFmpeg', 'primary', null, 'download');
+      ib.onclick = () => busy(ib, async () => { const r = await safe(() => api('clips:installFfmpeg')); if (r && r.ffmpeg) { st.ffmpeg = r.ffmpeg; toast('FFmpeg instalado.'); render(); } else toast('Não consegui instalar o FFmpeg pelo winget.', 'warn'); });
+      body.append(el('div', { class: 'banner info' }, icon('info'), 'Os clipes usam o FFmpeg (gratuito, código aberto). Instale uma vez pelo winget.'), el('div', { style: { margin: '10px 0' } }, ib));
+      return;
+    }
+    const running = st.running;
+    const toggle = sw(running, async b => {
+      b.disabled = true;
+      const r = await safe(() => api(running ? 'clips:stop' : 'clips:start'));
+      if (r && r.ok !== false) { st.running = !running; cfg.enabled = st.running; saveCfg(); } else if (r) toast(r.error || 'Falha.', 'warn');
+      render();
+    });
+    const saveNow = btn('Salvar clipe agora', 'primary', null, 'video');
+    saveNow.onclick = () => busy(saveNow, async () => { const r = await safe(() => api('clips:save')); if (r && r.ok) { toast('Clipe salvo.'); refreshList(); } else if (r) toast(r.error || 'Falha.', 'warn'); });
+    const seg = (val, opts, onch) => { const s = el('div', { class: 'seg' }); const draw = v => s.replaceChildren(...opts.map(([k, l]) => el('button', { class: k === v ? 'on' : '', onclick: () => { draw(k); onch(k); } }, l))); draw(val); return s; };
+    const row = (t, d, c) => el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, t), d ? el('div', { class: 'small muted' }, d) : null), c);
+    body.append(
+      card({ style: { marginBottom: '14px' } }, cardTitle('video', 'Gravação contínua', el('span', { class: 'tag ' + (running ? 'ok' : '') }, running ? 'Ligada' : 'Desligada')),
+        el('p', { class: 'small muted' }, `Grava a tela toda num buffer rotativo. Quando algo legal acontecer, aperte ${cfg.key} ou "Salvar clipe agora" para guardar os últimos ${cfg.seconds} segundos. Sem áudio por enquanto.`),
+        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Gravar em segundo plano'), el('div', { class: 'small muted' }, 'Consome CPU enquanto ligada. Ligue só quando for jogar.')), toggle),
+        running ? el('div', { style: { marginTop: '10px' } }, saveNow) : null),
+      card({ style: { marginBottom: '14px' } }, cardTitle('sliders-horizontal', 'Ajustes'),
+        row('Duração do clipe', null, seg(cfg.seconds, [[15, '15 s'], [30, '30 s'], [60, '60 s']], v => { cfg.seconds = v; saveCfg(); })),
+        row('Quadros por segundo', 'Mais quadros = mais suave e mais pesado.', seg(cfg.fps, [[30, '30'], [60, '60']], v => { cfg.fps = v; saveCfg(); })),
+        row('Pasta dos clipes', st.outDir, btn('Escolher…', '', async () => { const d = await api('clips:pickFolder'); if (d) { st.outDir = d; toast('Pasta alterada.'); render(); refreshList(); } }, 'folder-open')),
+        running ? el('p', { class: 'small dim' }, 'Mudanças de duração e quadros valem na próxima vez que ligar a gravação.') : null),
+      el('details', { class: 'more', style: { marginBottom: '10px' } }, el('summary', {}, icon('chevron-right', 14), 'Registro do FFmpeg'), log),
+      sectionTitle('Clipes salvos', btn('Abrir pasta', '', () => api('clips:open'), 'folder-open')),
+      card({ style: { padding: 0 } }, listBox));
+  }
+  root.append(head('video', 'Clipes', 'Guarde os últimos segundos da partida sem gravar o tempo todo em disco, como o replay de um console.'), body);
+  render(); refreshList();
 };
 
 // ───────────── Perfis ─────────────

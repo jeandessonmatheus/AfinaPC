@@ -87,6 +87,76 @@ function registerKey() {
       send('overlay:settings', cfgRef.overlay);
     });
   } catch { /* tecla inválida */ }
+  if (clipProc && cfgRef.clips && cfgRef.clips.key) {
+    try { globalShortcut.register(cfgRef.clips.key, () => { saveClip().then(r => { if (r.ok) send('toast', { msg: 'Clipe salvo.', kind: '' }); else send('toast', { msg: r.error, kind: 'warn' }); }); }); } catch { /* tecla inválida */ }
+  }
+}
+
+// ───────────── Clipes (buffer rotativo de tela via FFmpeg) ─────────────
+let clipProc = null;
+const fsp = require('fs');
+
+async function findFfmpeg() {
+  const where = await U.run('where', ['ffmpeg']);
+  if (where.code === 0) { const p = where.stdout.split(/\r?\n/).map(s => s.trim()).filter(Boolean)[0]; if (p) return p; }
+  const guesses = [
+    path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Links', 'ffmpeg.exe'),
+    'C:\\ffmpeg\\bin\\ffmpeg.exe',
+  ];
+  for (const g of guesses) { try { if (g && fsp.existsSync(g)) return g; } catch { /* ignora */ } }
+  return null;
+}
+function clipBufDir() { const d = path.join(U.getDataDir(), 'clip-buffer'); fsp.mkdirSync(d, { recursive: true }); return d; }
+function clipOutDir() {
+  const custom = cfgRef && cfgRef.clips && cfgRef.clips.folder;
+  const d = custom || path.join(app.getPath('videos'), 'AfinaPC');
+  fsp.mkdirSync(d, { recursive: true }); return d;
+}
+function clipWrap() { const c = cfgRef.clips; return Math.ceil(c.seconds / c.segment) + 2; }
+
+async function startClips() {
+  if (clipProc) return { ok: true, running: true };
+  const ff = await findFfmpeg();
+  if (!ff) return { ok: false, error: 'FFmpeg não encontrado. Instale pelo botão Instalar FFmpeg.' };
+  const c = cfgRef.clips, buf = clipBufDir();
+  for (const f of fsp.readdirSync(buf)) { if (/^buffer_\d+\.ts$/.test(f)) { try { fsp.unlinkSync(path.join(buf, f)); } catch { /* ignora */ } } }
+  const args = [
+    '-y', '-f', 'gdigrab', '-framerate', String(c.fps), '-i', 'desktop',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', String(c.fps),
+    '-f', 'segment', '-segment_time', String(c.segment), '-segment_wrap', String(clipWrap()),
+    '-reset_timestamps', '1', path.join(buf, 'buffer_%03d.ts'),
+  ];
+  clipProc = spawn(ff, args, { windowsHide: true });
+  clipProc.stderr.on('data', d => send('job:log', { job: 'clips', text: d.toString('utf8') }));
+  clipProc.on('exit', () => { clipProc = null; registerKey(); send('clips:state', { running: false }); });
+  registerKey();
+  send('clips:state', { running: true });
+  return { ok: true, running: true };
+}
+function stopClips() { if (clipProc) { clipProc.kill('SIGINT'); setTimeout(() => { if (clipProc) clipProc.kill(); }, 1500); } return { ok: true, running: false }; }
+
+async function saveClip() {
+  if (!clipProc) return { ok: false, error: 'A gravação não está ligada.' };
+  const ff = await findFfmpeg(); if (!ff) return { ok: false, error: 'FFmpeg não encontrado.' };
+  const c = cfgRef.clips, buf = clipBufDir();
+  const segs = fsp.readdirSync(buf).filter(f => /^buffer_\d+\.ts$/.test(f))
+    .map(f => ({ f, t: fsp.statSync(path.join(buf, f)).mtimeMs })).sort((a, b) => a.t - b.t);
+  if (segs.length < 2) return { ok: false, error: 'Buffer ainda vazio. Espere alguns segundos.' };
+  const wanted = Math.ceil(c.seconds / c.segment);
+  const chosen = segs.slice(0, -1).slice(-wanted); // ignora o segmento em gravação
+  const listPath = path.join(buf, 'concat.txt');
+  fsp.writeFileSync(listPath, chosen.map(s => `file '${path.join(buf, s.f).replace(/'/g, "'\\''")}'`).join('\n'), 'utf8');
+  const out = path.join(clipOutDir(), `clipe-${new Date().toISOString().replace(/[:.]/g, '-')}.mp4`);
+  const r = await U.run(ff, ['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', out], { anyOS: true, timeout: 60000 });
+  if (r.code !== 0 || !fsp.existsSync(out)) return { ok: false, error: 'Falha ao salvar o clipe.' };
+  send('clips:saved', { file: out });
+  return { ok: true, file: out };
+}
+function listClips() {
+  const d = clipOutDir();
+  return fsp.readdirSync(d).filter(f => f.toLowerCase().endsWith('.mp4'))
+    .map(f => { const st = fsp.statSync(path.join(d, f)); return { name: f, path: path.join(d, f), size: st.size, at: st.mtime.toISOString() }; })
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 
 // ───────────── Janela principal ─────────────
@@ -169,6 +239,19 @@ app.whenReady().then(() => {
     return { ok: r.code === 0, out: (r.stdout + r.stderr).trim().slice(-500), exe: await fps.findExe() };
   };
 
+  H['clips:status'] = async () => ({ ffmpeg: await findFfmpeg(), running: !!clipProc, outDir: clipOutDir(), cfg: cfgRef.clips });
+  H['clips:installFfmpeg'] = async () => {
+    const r = await U.run('winget', ['install', '--id', 'Gyan.FFmpeg', '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], { timeout: 300000 });
+    return { ok: r.code === 0, out: (r.stdout + r.stderr).trim().slice(-500), ffmpeg: await findFfmpeg() };
+  };
+  H['clips:start'] = () => startClips();
+  H['clips:stop'] = () => stopClips();
+  H['clips:save'] = () => saveClip();
+  H['clips:list'] = () => listClips();
+  H['clips:open'] = () => shell.openPath(clipOutDir());
+  H['clips:pickFolder'] = async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return clipOutDir(); cfgRef = H['cfg:set']({ clips: { ...cfgRef.clips, folder: r.filePaths[0] } }); return clipOutDir(); };
+  H['clips:delete'] = name => { if (!/[\\/]/.test(name) && name.toLowerCase().endsWith('.mp4')) { try { require('fs').unlinkSync(path.join(clipOutDir(), name)); } catch { /* ignora */ } } return listClips(); };
+
   ipcMain.handle('api', async (e, name, ...args) => {
     if (!validSender(e)) throw new Error('Origem não permitida.');
     const fn = H[name];
@@ -184,5 +267,5 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => { quitting = true; });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampler) sampler.kill(); fps.stop(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampler) sampler.kill(); if (clipProc) clipProc.kill(); fps.stop(); });
 app.on('window-all-closed', () => { if (quitting || !cfgRef || !cfgRef.overlay.enabled) app.quit(); });
