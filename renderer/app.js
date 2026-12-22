@@ -57,7 +57,7 @@ onEvt('clips:state', () => { if (S.page === 'clipes') go('clipes'); });
 
 // ───────────── Componentes ─────────────
 function toast(msg, kind = '') {
-  const t = el('div', { class: 'toast ' + kind }, icon(kind === 'bad' ? 'circle-x' : kind === 'warn' ? 'triangle-alert' : 'circle-check', 18), el('div', {}, msg));
+  const t = el('div', { class: 'toast ' + kind }, icon(kind === 'bad' ? 'circle-x' : kind === 'warn' ? 'triangle-alert' : 'circle-check', 18), el('div', {}, tr(msg)));
   $('#toasts').append(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, kind === 'bad' ? 9000 : 5000);
 }
@@ -73,6 +73,7 @@ function modal(title, body, buttons = [{ label: 'Fechar', value: null }]) {
         el('footer', {}, buttons.map(b => el('button', { class: 'btn ' + (b.cls || ''), onclick: () => close(typeof b.value === 'function' ? b.value() : b.value) }, b.label)))));
     document.addEventListener('keydown', esc);
     document.body.append(bg);
+    translateTree(bg);
   });
 }
 const confirmBox = (title, text, okLabel = 'Confirmar', cls = 'primary') => modal(title, el('p', {}, text), [{ label: 'Cancelar', value: false, cls: 'ghost' }, { label: okLabel, value: true, cls }]);
@@ -101,9 +102,10 @@ function startTour() {
         el('div', { class: 'grow' }),
         i > 0 ? btn('Voltar', '', () => { i--; draw(); }) : null,
         btn(last ? 'Começar' : 'Próximo', 'primary', () => { if (last) finish(); else { i++; draw(); } })));
+    translateTree(body);
   }
   function finish() { bg.remove(); api('cfg:set', { seenTour: true }).then(c => { S.cfg = c; }); }
-  bg.append(body); document.body.append(bg); draw();
+  bg.append(body); document.body.append(bg); draw(); translateTree(bg);
 }
 
 async function busy(btn, fn) {
@@ -171,6 +173,33 @@ function summarize(results) {
 }
 function hashColor(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `linear-gradient(135deg, hsl(${(h % 60) + 300} 70% 52%), hsl(${(h % 80) + 250} 55% 30%))`; }
 const initials = s => s.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w[0])).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+
+// ───────────── Idioma (i18n) ─────────────
+// Chave = texto em PT (renderer/i18n.js). Varre o DOM e troca o texto exato.
+const curLang = () => (S.cfg && S.cfg.lang) || 'pt';
+function tr(s) { const l = curLang(); if (l === 'pt' || !window.AFINA_I18N) return s; const d = window.AFINA_I18N[l] || {}; return d[s] !== undefined ? d[s] : s; }
+function translateTree(root) {
+  if (!root) return;
+  const l = curLang(), dict = (window.AFINA_I18N && window.AFINA_I18N[l]) || {};
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    const orig = n.__pt !== undefined ? n.__pt : (n.__pt = n.nodeValue);
+    const key = orig.trim(); if (!key) continue;
+    if (l === 'pt') { if (n.nodeValue !== orig) n.nodeValue = orig; continue; }
+    const t = dict[key];
+    if (t !== undefined) { const lead = orig.match(/^\s*/)[0], trail = orig.match(/\s*$/)[0]; n.nodeValue = lead + t + trail; }
+  }
+  for (const node of root.querySelectorAll('[data-tip],[placeholder]')) {
+    for (const a of ['data-tip', 'placeholder']) {
+      if (!node.hasAttribute(a)) continue;
+      const store = '__pt_' + a; const orig = node[store] !== undefined ? node[store] : (node[store] = node.getAttribute(a));
+      const key = orig.trim(); if (!key) continue;
+      if (l === 'pt') { node.setAttribute(a, orig); continue; }
+      const t = dict[key]; if (t !== undefined) node.setAttribute(a, t);
+    }
+  }
+}
 
 // ───────────── Tema ─────────────
 const DARK = { 'rosa-claro': 'rosa', claro: 'esmeralda' }, LIGHT = { rosa: 'rosa-claro', esmeralda: 'claro', grafite: 'claro' };
@@ -248,6 +277,7 @@ function buildNav() {
     }
   }
   applyNavOrder();
+  translateTree(nav);
 }
 function skeleton() {
   return el('div', {}, el('div', { class: 'sk-head' }, el('div', { class: 'sk', style: { width: '52px', height: '52px', borderRadius: '15px' } }), el('div', { style: { flex: 1 } }, el('div', { class: 'sk sk-line', style: { width: '220px', height: '20px', marginBottom: '10px' } }), el('div', { class: 'sk sk-line', style: { width: '420px', maxWidth: '80%' } }))),
@@ -260,13 +290,14 @@ async function go(id) {
   const root = $('#page'); root.replaceChildren(skeleton());
   const page = el('div', { class: 'page-enter' });
   try { await PAGES[id](page); } catch (e) { page.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), 'Erro ao abrir a página: ' + errMsg(e))); }
-  if (S.page === id) { root.replaceChildren(page); $('#main').scrollTop = 0; }
+  if (S.page === id) { translateTree(page); root.replaceChildren(page); $('#main').scrollTop = 0; }
 }
 function renderBanner() {
   const b = $('#banner'); b.innerHTML = '';
   if (!S.info) return;
   if (!S.info.win) b.append(el('div', { class: 'banner info' }, icon('info'), 'Modo de visualização: este sistema não é Windows, então as ações não fazem nada.'));
   else if (!S.info.admin) b.append(el('div', { class: 'banner' }, icon('triangle-alert'), 'O AfinaPC está sem permissão de administrador: a maioria dos ajustes não vai funcionar.', btn('Abrir como administrador', 'primary sm', () => api('sys:relaunchAdmin'), 'shield-check')));
+  translateTree(b);
 }
 function startSampler() { api('sampler:start').catch(() => {}); S.cleanups.push(() => api('sampler:stop').catch(() => {})); }
 
@@ -1331,6 +1362,7 @@ PAGES.config = async root => {
   root.append(head('settings', 'Configurações', 'Personalize o AfinaPC do seu jeito.'),
     el('div', { class: 'grid two' },
       card({}, cardTitle('sparkles', 'Aparência'),
+        row('Idioma', 'A interface muda na hora. Textos ainda não traduzidos ficam em português.', seg(cfg.lang || 'pt', [['pt', 'Português'], ['en', 'English'], ['es', 'Español']], async v => { await set({ lang: v }); buildNav(); renderBanner(); go('config'); })),
         row('Tema', null, seg(cfg.theme, [['rosa', 'Rosa'], ['rosa-claro', 'Rosa claro'], ['esmeralda', 'Esmeralda'], ['grafite', 'Grafite'], ['claro', 'Claro']], v => set({ theme: v }))),
         row('Efeitos visuais', 'Animações e transições. Desligue em PCs mais fracos.', toggle('effects')),
         row('Apresentação', 'Rever o passeio rápido pelas funções do app.', btn('Rever', '', startTour, 'presentation'))),
