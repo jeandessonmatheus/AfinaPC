@@ -176,6 +176,15 @@ const TOOLS = [
   ['defia', 'Defender e IA', 'shield-check', 'Liberar o app no Defender e desligar a IA do Windows.'],
   ['checkup', 'Check-up', 'heart-pulse', '21 verificações de saúde e segurança do PC.'],
 ];
+// Predefinições de cor (valores próprios do AfinaPC), usadas em Cores da tela e por jogo.
+const COLOR_PRESETS = [
+  ['Normal', 'monitor', { bright: 1, contrast: 1, gamma: 1, temp: 0 }],
+  ['Competitivo (FPS)', 'crosshair', { bright: 1.08, contrast: 1.12, gamma: 1, temp: -8 }],
+  ['Cenas escuras', 'moon', { bright: 1.18, contrast: 1, gamma: 1.25, temp: 0 }],
+  ['Mundo aberto', 'sun', { bright: 1.05, contrast: 1.08, gamma: 1.05, temp: 6 }],
+  ['Cinema', 'clapperboard', { bright: 0.96, contrast: 1.1, gamma: 1, temp: 12 }],
+  ['Conforto noturno', 'bed', { bright: 0.9, contrast: 1, gamma: 1, temp: 38 }],
+];
 function buildNav() {
   const nav = $('#nav'); nav.innerHTML = '';
   for (const [g, items] of NAV) {
@@ -646,15 +655,7 @@ PAGES.debloat = async root => {
 PAGES.cores = async root => {
   const data = await api('color:get');
   const mons = data.monitors || [];
-  // Predefinições (valores próprios do AfinaPC): { bright, contrast, gamma, temp }
-  const PRESETS = [
-    ['Normal', 'monitor', { bright: 1, contrast: 1, gamma: 1, temp: 0 }],
-    ['Competitivo (FPS)', 'crosshair', { bright: 1.08, contrast: 1.12, gamma: 1, temp: -8 }],
-    ['Cenas escuras', 'moon', { bright: 1.18, contrast: 1, gamma: 1.25, temp: 0 }],
-    ['Mundo aberto', 'sun', { bright: 1.05, contrast: 1.08, gamma: 1.05, temp: 6 }],
-    ['Cinema', 'clapperboard', { bright: 0.96, contrast: 1.1, gamma: 1, temp: 12 }],
-    ['Conforto noturno', 'bed', { bright: 0.9, contrast: 1, gamma: 1, temp: 38 }],
-  ];
+  const PRESETS = COLOR_PRESETS;
   let dev = (mons.find(m => m.primary) || mons[0] || {}).dev || '';
   let s = { ...data.def, ...(data.saved && data.saved[dev]) };
   const SLIDERS = [
@@ -818,6 +819,14 @@ PAGES.jogos = async root => {
       opt('priority', 'Prioridade alta ao abrir', 'Ao usar "Preparar e jogar", o processo do jogo recebe prioridade Alta.'),
       opt('fso', 'Desativar otimizações de tela cheia', 'Mesmo efeito da opção na aba Compatibilidade do executável.'),
       opt('gpu', 'Usar a GPU de alto desempenho', 'Para notebooks com duas placas: força a placa dedicada.'),
+      (() => {
+        const cur = g.settings && g.settings.color;
+        const match = cur && COLOR_PRESETS.find(([, , v]) => v.bright === cur.bright && v.contrast === cur.contrast && v.gamma === cur.gamma && v.temp === cur.temp);
+        const sel = el('select', { class: 'select', style: { marginTop: '6px' }, onchange: async e => { const p = COLOR_PRESETS[Number(e.target.value)]; const r = await safe(() => api('games:color', g.id, e.target.value === '' ? null : p[2])); if (r) { g.settings = r; toast('Cores do jogo salvas.'); } } },
+          el('option', { value: '', selected: !cur }, 'Não mudar as cores'),
+          COLOR_PRESETS.map(([name], i) => el('option', { value: i, selected: match && COLOR_PRESETS[i] === match }, name)));
+        return el('div', { class: 'opt', style: { marginBottom: '8px', alignItems: 'flex-start' } }, el('div', { style: { width: '100%' } }, el('b', {}, 'Cores ao abrir'), el('span', { class: 'sub' }, 'Aplica uma predefinição de cor ao iniciar. Fica até você trocar ou restaurar em Cores da tela.'), sel));
+      })(),
       g.store === 'Adicionado' ? btn('Remover da lista', 'ghost sm', async () => { await api('games:remove', g.id); document.querySelector('.modal-bg').remove(); go('jogos'); }, 'trash-2') : null));
   }
   root.append(head('gamepad-2', 'Jogos', 'Sua biblioteca da Steam, da Epic e os jogos que você adicionar. "Preparar e jogar" libera RAM, aplica os ajustes do jogo e abre ele.',

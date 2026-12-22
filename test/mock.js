@@ -36,6 +36,7 @@
     'color:apply': () => ({ ok: true }), 'color:reset': () => ({ ok: true }), 'color:resetAll': () => ({ ok: true }),
     'clips:status': () => ({ ffmpeg: 'C:\\ffmpeg\\bin\\ffmpeg.exe', running: false, outDir: 'C:\\Users\\voce\\Videos\\AfinaPC', cfg: { enabled: false, seconds: 30, fps: 30, segment: 5, key: 'Alt+F10', folder: null } }),
     'clips:installFfmpeg': () => ({ ok: true, ffmpeg: 'C:\\ffmpeg\\bin\\ffmpeg.exe' }), 'clips:start': () => ({ ok: true, running: true }), 'clips:stop': () => ({ ok: true, running: false }),
+    'games:color': (id, c) => ({ color: c }),
     'clips:save': () => ({ ok: true, file: 'clipe.mp4' }), 'clips:list': () => [{ name: 'clipe-2026.mp4', path: 'x', size: 4.2e7, at: new Date().toISOString() }], 'clips:open': () => true, 'clips:delete': () => [], 'clips:pickFolder': () => 'C:\\Users\\voce\\Videos\\AfinaPC',
   };
   window.__L = listeners;

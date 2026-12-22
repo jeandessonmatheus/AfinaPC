@@ -470,8 +470,15 @@ function create(ctx) {
     setCfg({ gameSettings: { ...cfg.gameSettings, [id]: s } });
     return s;
   }
+  async function gameColor(id, color) {
+    const cfg = getCfg();
+    const s = { ...(cfg.gameSettings[id] || {}), color: color ? sanitizeColor(color) : null };
+    setCfg({ gameSettings: { ...cfg.gameSettings, [id]: s } });
+    return s;
+  }
   async function gamePlay(id) {
     const g = await resolveGame(id); const cfg = getCfg(); const s = cfg.gameSettings[id] || {};
+    if (s.color) await colorApplyAll(s.color);
     if (s.profile) {
       const ids = await profileIds('jogos');
       const st = await T.readStates(ids.map(i => T.byId[i]));
@@ -570,6 +577,7 @@ function create(ctx) {
     for (const [dev, s] of Object.entries(c.monitors || {})) await colorRun(dev, sanitizeColor(s));
     return true;
   }
+  async function colorApplyAll(s) { s = sanitizeColor(s); for (const m of await colorMonitors()) await colorRun(m.dev, s); }
 
   // ───────────── Início com o Windows ─────────────
   async function setAutostart(on) {
@@ -647,7 +655,7 @@ function create(ctx) {
     'restore:create': () => T.restorePoint('Ponto manual'),
     'def:status': defStatus, 'def:allow': on => defAllow(!!on),
     'games:list': gamesList, 'games:add': e => gameAdd(e), 'games:pick': async () => { const f = await ctx.showOpen({ filters: [{ name: 'Executável', extensions: ['exe'] }] }); if (!f) return false; return gameAdd(f); },
-    'games:remove': id => gameRemove(id), 'games:setting': (id, k, v) => gameSetting(id, k, v), 'games:play': id => gamePlay(id),
+    'games:remove': id => gameRemove(id), 'games:setting': (id, k, v) => gameSetting(id, k, v), 'games:color': (id, c) => gameColor(id, c), 'games:play': id => gamePlay(id),
     'apps:list': () => appsData(), 'apps:installed': appsInstalled, 'apps:act': (a, ids) => appsAct(a, ids),
     'net:packets': (t, r, s) => netPackets(t, r, s), 'net:route': t => netRoute(t),
     'color:get': () => colorGet(), 'color:apply': (dev, s) => colorApply(dev, s), 'color:reset': dev => colorReset(dev), 'color:resetAll': () => colorResetAll(), 'color:applySaved': () => colorApplySaved(),
