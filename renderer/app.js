@@ -185,12 +185,40 @@ const COLOR_PRESETS = [
   ['Cinema', 'clapperboard', { bright: 0.96, contrast: 1.1, gamma: 1, temp: 12 }],
   ['Conforto noturno', 'bed', { bright: 0.9, contrast: 1, gamma: 1, temp: 38 }],
 ];
+let dragId = null;
+function persistNavOrder() {
+  const order = [...document.querySelectorAll('#nav .nav-item')].map(b => b.dataset.id);
+  api('cfg:set', { navOrder: order }).then(c => { S.cfg = c; });
+}
+function applyNavOrder() {
+  const order = (S.cfg && S.cfg.navOrder) || []; if (!order.length) return;
+  for (const [g] of NAV) {
+    const group = document.querySelector(`#nav .nav-group[data-group="${g}"]`); if (!group) continue;
+    const items = [...document.querySelectorAll(`#nav .nav-item[data-group="${g}"]`)];
+    items.sort((a, b) => { const ia = order.indexOf(a.dataset.id), ib = order.indexOf(b.dataset.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
+    let anchor = group; for (const it of items) { anchor.after(it); anchor = it; }
+  }
+}
 function buildNav() {
   const nav = $('#nav'); nav.innerHTML = '';
   for (const [g, items] of NAV) {
-    nav.append(el('div', { class: 'nav-group' }, g));
-    for (const [id, label, ic] of items) nav.append(el('button', { class: 'nav-item', 'data-id': id, 'data-tip': label, onclick: () => go(id) }, icon(ic, 18), el('span', {}, label)));
+    nav.append(el('div', { class: 'nav-group', 'data-group': g }, g));
+    for (const [id, label, ic] of items) {
+      const b = el('button', { class: 'nav-item', draggable: 'true', 'data-id': id, 'data-group': g, 'data-tip': label, onclick: () => go(id) }, icon(ic, 18), el('span', {}, label));
+      b.addEventListener('dragstart', e => { dragId = id; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+      b.addEventListener('dragend', () => { b.classList.remove('dragging'); dragId = null; });
+      b.addEventListener('dragover', e => { if (dragId && dragId !== id && b.dataset.group === document.querySelector('.nav-item.dragging')?.dataset.group) { e.preventDefault(); b.classList.add('drop-to'); } });
+      b.addEventListener('dragleave', () => b.classList.remove('drop-to'));
+      b.addEventListener('drop', e => {
+        e.preventDefault(); b.classList.remove('drop-to');
+        const from = document.querySelector('.nav-item.dragging'); if (!from || from === b || from.dataset.group !== b.dataset.group) return;
+        const r = b.getBoundingClientRect(); (e.clientY > r.top + r.height / 2) ? b.after(from) : b.before(from);
+        persistNavOrder();
+      });
+      nav.append(b);
+    }
   }
+  applyNavOrder();
 }
 function skeleton() {
   return el('div', {}, el('div', { class: 'sk-head' }, el('div', { class: 'sk', style: { width: '52px', height: '52px', borderRadius: '15px' } }), el('div', { style: { flex: 1 } }, el('div', { class: 'sk sk-line', style: { width: '220px', height: '20px', marginBottom: '10px' } }), el('div', { class: 'sk sk-line', style: { width: '420px', maxWidth: '80%' } }))),
@@ -1296,6 +1324,7 @@ PAGES.config = async root => {
   $('#collapse').onclick = () => { const c = $('#app').classList.toggle('collapsed'); $('#collapse').replaceChildren(icon(c ? 'panel-left-open' : 'panel-left-close', 17)); };
   $('#setbtn').replaceChildren(icon('settings', 17)); $('#setbtn').onclick = () => go('config');
   try { S.cfg = await api('cfg:get'); } catch { S.cfg = { theme: 'rosa', effects: true }; }
+  applyNavOrder();
   applyTheme();
   $('#themebtn').onclick = async () => { await setTheme(isLight() ? (DARK[S.cfg.theme] || 'rosa') : (LIGHT[S.cfg.theme] || 'rosa-claro')); if (S.page === 'painel' || S.page === 'config') go(S.page); };
   try { S.info = await api('sys:info'); } catch { S.info = null; }

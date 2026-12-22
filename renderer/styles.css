@@ -270,3 +270,8 @@ input[type="range"].slider { width: 100%; accent-color: var(--accent); height: 2
 .color-swatch { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .color-swatch i { height: 44px; border-radius: 8px; border: 1px solid var(--line); }
 .color-swatch i.ramp { height: 26px; }
+
+/* Reordenar menu lateral */
+.nav-item { cursor: pointer; }
+.nav-item.dragging { opacity: .4; }
+.nav-item.drop-to { outline: 2px dashed var(--accent); outline-offset: -2px; border-radius: 10px; }

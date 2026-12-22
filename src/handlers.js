@@ -15,6 +15,7 @@ const DEFAULT_CFG = {
   games: [], gameSettings: {}, lastClean: null, lastBoost: null,
   color: { enabled: false, monitors: {} },
   clips: { enabled: false, seconds: 30, fps: 30, segment: 5, key: 'Alt+F10', folder: null },
+  navOrder: [],
   overlay: {
     enabled: false, key: 'F7', pos: 'tl', format: 'v', opacity: 70, size: 100,
     metrics: { fps: true, frametime: true, low: true, cpu: true, cpuT: true, cpuMhz: false, gpu: true, gpuT: true, gpuMhz: false, gpuW: false, vram: false, ram: true },
