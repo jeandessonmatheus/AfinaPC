@@ -4,6 +4,9 @@
  * da língua ativa; o que não estiver aqui continua em português. */
 window.AFINA_I18N = {
   en: {
+    // Tempo relativo (ago)
+    'nunca': 'never', 'agora há pouco': 'just now', 'ontem': 'yesterday',
+    'há {0} min': '{0} min ago', 'há {0} h': '{0} h ago', 'há {0} dias': '{0} days ago',
     // Grupos do menu
     'Principal': 'Main', 'Otimizar': 'Optimize', 'Ferramentas': 'Tools', 'Sistema': 'System',
     // Itens do menu
@@ -75,6 +78,8 @@ window.AFINA_I18N = {
     'Voltar': 'Back', 'Pular': 'Skip', 'Ligar': 'On', 'Desligar': 'Off',
   },
   es: {
+    'nunca': 'nunca', 'agora há pouco': 'hace un momento', 'ontem': 'ayer',
+    'há {0} min': 'hace {0} min', 'há {0} h': 'hace {0} h', 'há {0} dias': 'hace {0} días',
     'Principal': 'Principal', 'Otimizar': 'Optimizar', 'Ferramentas': 'Herramientas', 'Sistema': 'Sistema',
     'Painel': 'Panel', 'Manutenção': 'Mantenimiento', 'Memória': 'Memoria', 'Meu PC': 'Mi PC',
     'Otimização completa': 'Optimización completa', 'Overlay de jogo': 'Overlay de juego', 'Cores da tela': 'Colores de pantalla',

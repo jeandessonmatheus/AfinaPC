@@ -41,10 +41,10 @@ function fmtB(b) {
 }
 const fmtDate = iso => { try { return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return iso; } };
 function ago(iso) {
-  if (!iso) return 'nunca';
+  if (!iso) return tr('nunca');
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 90) return 'agora há pouco'; if (s < 3600) return `há ${Math.round(s / 60)} min`; if (s < 86400) return `há ${Math.round(s / 3600)} h`;
-  const d = Math.round(s / 86400); return d === 1 ? 'ontem' : `há ${d} dias`;
+  if (s < 90) return tr('agora há pouco'); if (s < 3600) return tf`há ${Math.round(s / 60)} min`; if (s < 86400) return tf`há ${Math.round(s / 3600)} h`;
+  const d = Math.round(s / 86400); return d === 1 ? tr('ontem') : tf`há ${d} dias`;
 }
 
 // ───────────── Estado global ─────────────
@@ -199,6 +199,11 @@ function translateTree(root) {
       const t = dict[key]; if (t !== undefined) node.setAttribute(a, t);
     }
   }
+}
+// Template com interpolação: `tf` reconstrói uma chave com {0},{1}… traduz e repõe os valores.
+function tf(strs, ...vals) {
+  const key = strs.reduce((a, s, i) => a + '{' + (i - 1) + '}' + s);
+  return tr(key).replace(/\{(\d+)\}/g, (_, i) => vals[i]);
 }
 
 // ───────────── Tema ─────────────
