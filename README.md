@@ -2,15 +2,18 @@
 
 Otimizador e mantenedor de Windows **gratuito**, sem conta, sem assinatura, sem anúncios e sem telemetria.
 
+> **Em testes.** Nem todos os ajustes foram aplicados num Windows real. Deixe o ponto de restauração ligado nas Configurações antes de otimizar.
+
 ## O que ele faz
 - **Otimização completa**: um clique aplica os ajustes essenciais e recomendados, limpa o lixo e libera RAM, com ponto de restauração antes.
-- **Debloat, Windows, Mouse, Teclado, GPU**: cerca de 70 ajustes, cada um com explicação, aviso do que se perde e botão Desfazer.
+- **Debloat, Windows, Mouse, Teclado, GPU**: 119 ajustes, cada um com explicação, aviso do que se perde e botão Desfazer.
 - **Defender e IA**: desliga Copilot, Recall, Clique para Fazer e a IA do Paint, Bloco de Notas, Edge e pesquisa.
-- **Perfis**: pacotes prontos (Básico, Sem IA, Padrão do Windows) e perfis seus, exportáveis.
+- **Perfis**: pacotes prontos (Equilibrado, Desempenho, Jogos, Economia, Sem IA e Padrão do Windows) e perfis seus, exportáveis.
 - **Manutenção**: SFC, DISM, CHKDSK, rede, áudio, Explorer, fila de impressão, Windows Update, TRIM e a Revisão semanal.
-- **Limpeza**, **Memória**, **Inicialização**, **Meu PC**, **Check-up** (21 verificações) e **Restauração**.
-- **Jogos**: encontra jogos da Steam e da Epic, "Preparar e jogar" e ajustes por jogo.
-- **Instalar apps**: mais de 80 programas pelo winget, de uma vez.
+- **Limpeza**, **Memória**, **Inicialização**, **Meu PC**, **Check-up** e **Restauração**.
+- **Jogos**: encontra jogos da Steam, Epic, EA, Battle.net e Xbox, com "Preparar e jogar", cores e overlay por jogo.
+- **Clipes**: guarda os últimos segundos da partida, com som, usando a placa de vídeo (precisa do FFmpeg).
+- **Instalar apps**: 299 programas pelo winget, de uma vez.
 - **Overlay de jogo**: CPU, GPU, RAM, temperaturas e FPS (com PresentMon) por cima do jogo, com atalho.
 - **Ferramentas**: teste de mouse, de monitor (movimento, pixels mortos, vazamento de luz), de velocidade, perda de pacotes e comparador de placas de vídeo.
 
