@@ -27,6 +27,7 @@ src/tweaks.js      CATÁLOGO de ~70 ajustes + motor de aplicar/desfazer (guarda 
 src/handlers.js    Todas as chamadas da interface: manutenção, limpeza, RAM, inicialização, check-up, jogos,
                    winget, rede, Defender, perfis, Boost, config
 src/gamewatch.js   Decide quando a cor de um jogo entra e sai (função pura, testada em test/check.js)
+src/clips.js       Clipes: captura (ddagrab) e codificação na GPU em pedaços de 2 s, som à parte, junção ao salvar
 src/fps.js         FPS opcional via PresentMon (Intel). Sem ele, overlay mostra "—" no FPS
 ps/*.ps1           Scripts PowerShell (somente ASCII! o PS 5.1 lê arquivos sem BOM como ANSI)
 renderer/          index.html + app.js (todas as páginas) + styles.css; overlay.html/overlay.js
@@ -88,6 +89,10 @@ Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor a
 - Segundo plano (`ctx.background` em handlers.js, a cada 5 s): cores por jogo entram e saem com o processo do jogo, e
   `ramAuto` libera a RAM acima de 85%. Só o vigia aplica cor de jogo; ele nunca grava em `cfg.color`. Ao sair, o app
   espera as cores voltarem (`before-quit`). Com algo disso ligado, fechar a janela deixa o app na bandeja.
+- Clipes: `renderer/audio.html` é uma janela oculta que capta o som do Windows (loopback do Chromium) e manda PCM por `clips:pcm`.
+  O som **não** entra no FFmpeg da captura: isso fazia o vídeo perder quadros. `h264_amf` só aceita o quadro via `vpp_amf`.
+- Overlay por jogo: `gameSettings[id].overlay` = `{ mode, pos, metrics }`; `overlayCfg()` em main.js junta com o geral. `pos: 'xy'` é o ponto arrastado.
+- Lojas EA, Battle.net e Xbox: `ps/games.ps1`. Battle.net e Xbox **não foram testadas com jogos reais**.
 - `ram:close`: pede para o programa fechar (`CloseMainWindow`), nunca à força. A regra do que pode ser fechado fica em `ps/ram-list.ps1`.
 - Jogos: opção por jogo "Perfil de desempenho: Jogos" (aplica o perfil antes de abrir).
 
@@ -110,8 +115,5 @@ cada página. Pontos com maior chance de ajuste:
 
 ## Próximos passos sugeridos
 - [ ] Testar tudo em Windows 10 e 11 como administrador e corrigir o que falhar.
-- [ ] **Clipes** (gravar os últimos segundos do jogo): não implementado. Ideia: baixar FFmpeg sob demanda (com hash
-      conferido), capturar com `ddagrab`/`gdigrab` em segmentos rotativos e juntar no atalho. Enquanto isso, a página
-      Instalar apps oferece OBS Studio (tem "replay buffer").
 - [ ] Assinatura do executável e atualização automática (electron-updater + GitHub Releases).
 - [ ] Testes automatizados do motor de ajustes com `reg.exe` simulado.

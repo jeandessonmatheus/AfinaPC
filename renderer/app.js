@@ -634,31 +634,51 @@ PAGES.boost = async root => {
 };
 
 // ───────────── Overlay ─────────────
+// Campo que vira um atalho: clique e aperte a tecla.
+function keyInput(value, onSet) {
+  const inp = el('input', { class: 'input', readonly: true, value, style: { width: '160px', textAlign: 'center', cursor: 'pointer' }, 'data-tip': 'Clique e aperte a tecla', 'aria-label': 'Clique e aperte a tecla' });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Tab') return;
+    e.preventDefault();
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+    let k = e.key;
+    if (k === ' ') k = 'Space'; else if (k.startsWith('Arrow')) k = k.slice(5); else if (k.length === 1) k = k.toUpperCase(); else if (k === 'Escape') return inp.blur();
+    const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
+    inp.value = acc; onSet(acc); inp.blur();
+  });
+  return inp;
+}
+const OVERLAY_POS = [['tl', 'Canto superior esquerdo'], ['tr', 'Canto superior direito'], ['bl', 'Canto inferior esquerdo'], ['br', 'Canto inferior direito'], ['xy', 'Onde eu arrastei']];
+const OVERLAY_ITEMS = [['game', 'Nome do jogo', 'Jogo'], ['fps', 'FPS', 'Jogo'], ['frametime', 'Tempo de quadro', 'Jogo'], ['low', '1% low', 'Jogo'], ['cpu', 'Uso da CPU', 'CPU'], ['cpuT', 'Temperatura da CPU', 'CPU'], ['cpuMhz', 'Frequência da CPU', 'CPU'], ['gpu', 'Uso da GPU', 'GPU'], ['gpuT', 'Temperatura da GPU', 'GPU'], ['gpuW', 'Consumo da GPU (W)', 'GPU'], ['vram', 'VRAM em uso', 'GPU'], ['ram', 'Uso da RAM', 'Memória']];
 PAGES.overlay = async root => {
   let cfg = (await api('cfg:get')).overlay;
   const fpsSt = await api('fps:status').catch(() => ({ exe: null }));
   const save = async patch => { const c = await api('cfg:set', { overlay: patch }); cfg = c.overlay; S.cfg = c; paint(); };
   const preview = el('div', { style: { background: 'rgba(8,8,23,.9)', borderRadius: '12px', padding: '12px 16px', border: '1px solid rgba(160,32,240,.45)', fontFamily: 'var(--mono)', minWidth: '200px', color: '#fff' } });
   let last = S.lastSample || {};
-  const M = [['fps', 'FPS', 'Jogo'], ['frametime', 'Tempo de quadro', 'Jogo'], ['low', '1% low', 'Jogo'], ['cpu', 'Uso da CPU', 'CPU'], ['cpuT', 'Temperatura da CPU', 'CPU'], ['cpuMhz', 'Frequência da CPU', 'CPU'], ['gpu', 'Uso da GPU', 'GPU'], ['gpuT', 'Temperatura da GPU', 'GPU'], ['gpuW', 'Consumo da GPU (W)', 'GPU'], ['vram', 'VRAM em uso', 'GPU'], ['ram', 'Uso da RAM', 'Memória']];
+  const M = OVERLAY_ITEMS;
   const showSw = sw(cfg.enabled, () => save({ enabled: !cfg.enabled }));
   function paint() {
     const f = last.fps || {}; const v = (x, s = '') => (x === null || x === undefined ? '—' : x + s);
-    const vals = { fps: v(f.fps), frametime: f.ms !== undefined ? f.ms + ' ms' : '—', low: v(f.low), cpu: v(last.cpu, '%'), cpuT: v(last.cpuT, '°C'), cpuMhz: v(last.mhz), gpu: v(last.gpu, '%'), gpuT: v(last.gpuT, '°C'), gpuW: v(last.gpuW, ' W'), vram: last.vram ? nf1.format(last.vram / 1073741824) + ' GB' : '—', ram: v(last.ram, '%') };
+    const vals = { game: last.fg || '—', fps: v(f.fps), frametime: f.ms !== undefined ? f.ms + ' ms' : '—', low: v(f.low), cpu: v(last.cpu, '%'), cpuT: v(last.cpuT, '°C'), cpuMhz: v(last.mhz), gpu: v(last.gpu, '%'), gpuT: v(last.gpuT, '°C'), gpuW: v(last.gpuW, ' W'), vram: last.vram ? nf1.format(last.vram / 1073741824) + ' GB' : '—', ram: v(last.ram, '%') };
     preview.replaceChildren(...M.filter(([k]) => cfg.metrics[k]).map(([k, l]) => el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '22px', fontSize: '12.5px', lineHeight: '1.7' } }, el('span', { style: { color: '#c58bff', fontWeight: 700 } }, tr(l).toUpperCase().slice(0, 18)), el('b', {}, vals[k]))));
     showSw.className = 'sw' + (cfg.enabled ? ' on' : '');
   }
-  const keyIn = el('input', { class: 'input', readonly: true, value: cfg.key, style: { width: '160px', textAlign: 'center', cursor: 'pointer' }, 'data-tip': 'Clique e aperte a tecla' });
-  keyIn.addEventListener('keydown', e => {
-    e.preventDefault();
-    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-    let k = e.key;
-    if (k === ' ') k = 'Space'; else if (k.startsWith('Arrow')) k = k.slice(5); else if (k.length === 1) k = k.toUpperCase(); else if (k === 'Escape') return keyIn.blur();
-    const acc = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', k].filter(Boolean).join('+');
-    keyIn.value = acc; save({ key: acc }); toast('Atalho do overlay: ' + acc); keyIn.blur();
-  });
+  const keyIn = keyInput(cfg.key, acc => { save({ key: acc }); toast('Atalho do overlay: ' + acc); });
   const sel = (val, opts, onch) => el('select', { class: 'select', onchange: e => onch(e.target.value) }, opts.map(([v, l]) => el('option', { value: v, selected: v === val }, l)));
   const range = (val, min, max, onch) => el('input', { type: 'range', min, max, value: val, style: { width: '220px' }, onchange: e => onch(Number(e.target.value)) });
+  const posSel = el('select', { class: 'select', onchange: e => save({ pos: e.target.value }) });
+  const drawPos = () => { posSel.replaceChildren(...OVERLAY_POS.filter(([v]) => v !== 'xy' || cfg.xy).map(([v, l]) => el('option', { value: v, selected: v === cfg.pos }, l))); translateTree(posSel); };
+  let dragging = false;
+  const dragBtn = btn('Arrastar na tela', '', async () => {
+    dragging = !dragging;
+    const o = await safe(() => api('overlay:drag', dragging)); if (!o) { dragging = false; return; }
+    cfg = o; drawPos(); paint();
+    dragBtn.textContent = tr(dragging ? 'Concluir' : 'Arrastar na tela'); dragBtn.classList.toggle('primary', dragging);
+    toast(dragging ? 'Arraste o overlay com o mouse e clique em Concluir.' : 'Posição salva.');
+  });
+  S.cleanups.push(() => { if (dragging) api('overlay:drag', false).catch(() => {}); });
+  drawPos();
   const fpsBtn = btn('Instalar suporte de FPS (PresentMon)', 'sm', null, 'download');
   fpsBtn.onclick = () => busy(fpsBtn, async () => { const r = await safe(() => api('fps:install')); if (r) toast(r.exe ? 'Suporte de FPS instalado.' : 'Não foi possível instalar pelo winget. Veja o LEIAME para instalar o PresentMon manualmente.', r.exe ? '' : 'warn'); });
   root.append(head('gauge', 'Overlay de jogo', 'Números do PC por cima do jogo. Funciona com jogos em janela sem bordas (tela cheia exclusiva pode esconder o overlay).'),
@@ -669,10 +689,11 @@ PAGES.overlay = async root => {
       card({}, cardTitle('sliders-horizontal', 'Controle'),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Mostrar o overlay agora')), showSw),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Tecla para ligar/desligar'), el('div', { class: 'small muted' }, 'Funciona com o jogo aberto. Use uma tecla que o jogo não use.')), keyIn),
-        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Posição na tela')), sel(cfg.pos, [['tl', 'Canto superior esquerdo'], ['tr', 'Canto superior direito'], ['bl', 'Canto inferior esquerdo'], ['br', 'Canto inferior direito']], v => save({ pos: v }))),
+        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Posição na tela')), el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' } }, posSel, dragBtn)),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Formato')), sel(cfg.format, [['v', 'Vertical (lista)'], ['h', 'Horizontal (linha)']], v => save({ format: v }))),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Opacidade do fundo')), range(cfg.opacity, 0, 100, v => save({ opacity: v }))),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Tamanho')), range(cfg.size, 70, 180, v => save({ size: v }))))),
+    card({ style: { marginTop: '14px' } }, cardTitle('gamepad-2', 'Overlay por jogo', btn('Escolher jogo', '', () => go('jogos'), 'sliders-horizontal')), el('p', { class: 'muted' }, 'Cada jogo pode ligar ou desligar o overlay sozinho e ter posição e itens próprios. Fica nos ajustes do jogo, na página Jogos.')),
     card({ style: { marginTop: '14px' } }, cardTitle('list-checks', 'O que mostrar'),
       el('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))' } },
         ['Jogo', 'CPU', 'GPU', 'Memória'].map(g => el('div', {}, el('div', { class: 'small', style: { color: 'var(--accent2)', fontWeight: 700, marginBottom: '6px' } }, g),
@@ -681,7 +702,7 @@ PAGES.overlay = async root => {
   paint();
   startSampler();
   S.cleanups.push(onEvt('sampler:data', s => { last = s; paint(); }));
-  S.cleanups.push(onEvt('overlay:settings', c => { cfg = c; paint(); }));
+  S.cleanups.push(onEvt('overlay:settings', c => { cfg = c; S.cfg.overlay = c; drawPos(); paint(); }));
 };
 
 // ───────────── Páginas de ajustes ─────────────
@@ -892,7 +913,7 @@ PAGES.clipes = async root => {
   const listBox = el('div', { class: 'rows' });
   const log = logBox('clips');
   async function refreshList() { const l = await api('clips:list').catch(() => []); listBox.replaceChildren(...(l.length ? l.map(c => el('div', { class: 'row hl' }, icon('video', 18), el('div', { class: 'grow' }, el('b', {}, c.name), el('div', { class: 'sub' }, fmtB(c.size) + ' · ' + fmtDate(c.at))), btn('Abrir', 'sm', () => api('clips:open'), 'external-link'), el('button', { class: 'icon-btn', 'data-tip': 'Excluir', onclick: async () => { if (await confirmBox('Excluir clipe', tf`Excluir "${c.name}"? Não dá para desfazer.`, 'Excluir', 'danger')) { await api('clips:delete', c.name); refreshList(); } } }, icon('trash-2', 16)))) : [empty('video', 'Nenhum clipe salvo ainda.')])); }
-  const saveCfg = async () => api('cfg:set', { clips: cfg });
+  const saveCfg = async () => { const c = await safe(() => api('cfg:set', { clips: cfg })); if (c) S.cfg = c; };
   function render() {
     body.replaceChildren();
     if (!st.ffmpeg) {
@@ -905,23 +926,29 @@ PAGES.clipes = async root => {
     const toggle = sw(running, async b => {
       b.disabled = true;
       const r = await safe(() => api(running ? 'clips:stop' : 'clips:start'));
-      if (r && r.ok !== false) { st.running = !running; cfg.enabled = st.running; saveCfg(); } else if (r) toast(r.error || 'Falha.', 'warn');
+      if (r && r.ok !== false) { Object.assign(st, r); } else if (r) toast(r.error || 'Falha.', 'warn');
       render();
     });
+    const recBtn = btn(st.recording ? 'Encerrar e salvar' : 'Gravar sem limite', st.recording ? 'danger' : '', null, st.recording ? 'square' : 'play');
+    recBtn.onclick = () => busy(recBtn, async () => { const r = await safe(() => api('clips:record')); if (r && r.ok === false) toast(r.error, 'warn'); else if (r) { st.recording = r.recording; if (!r.recording) { toast('Gravação salva.'); refreshList(); } } }).then(render);
     const saveNow = btn('Salvar clipe agora', 'primary', null, 'video');
     saveNow.onclick = () => busy(saveNow, async () => { const r = await safe(() => api('clips:save')); if (r && r.ok) { toast('Clipe salvo.'); refreshList(); } else if (r) toast(r.error || 'Falha.', 'warn'); });
     const seg = (val, opts, onch) => { const s = el('div', { class: 'seg' }); const draw = v => s.replaceChildren(...opts.map(([k, l]) => el('button', { class: k === v ? 'on' : '', onclick: () => { draw(k); onch(k); } }, l))); draw(val); return s; };
     const row = (t, d, c) => el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, t), d ? el('div', { class: 'small muted' }, d) : null), c);
     body.append(
       card({ style: { marginBottom: '14px' } }, cardTitle('video', 'Gravação contínua', el('span', { class: 'tag ' + (running ? 'ok' : '') }, running ? 'Ligada' : 'Desligada')),
-        el('p', { class: 'small muted' }, tf`Grava a tela toda num buffer rotativo. Quando algo legal acontecer, aperte ${cfg.key} ou "Salvar clipe agora" para guardar os últimos ${cfg.seconds} segundos. Sem áudio por enquanto.`),
-        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Gravar em segundo plano'), el('div', { class: 'small muted' }, 'Consome CPU enquanto ligada. Ligue só quando for jogar.')), toggle),
-        running ? el('div', { style: { marginTop: '10px' } }, saveNow) : null),
+        el('p', { class: 'small muted' }, tf`Grava a tela toda num buffer rotativo. Quando algo legal acontecer, aperte ${cfg.key} ou "Salvar clipe agora" para guardar os últimos ${cfg.seconds} segundos. O som do Windows entra junto; o microfone, não.`),
+        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Gravar em segundo plano'), el('div', { class: 'small muted' }, running ? tf`Codificando com ${st.encoder}${st.audio ? '' : ' · ' + tr('sem som')}` : 'Usa a placa de vídeo quando ela permite; sem isso, usa a CPU e pesa mais. Ligue só quando for jogar.')), toggle),
+        running ? el('div', { style: { marginTop: '10px', display: 'flex', gap: '8px', flexWrap: 'wrap' } }, saveNow, recBtn) : null),
       card({ style: { marginBottom: '14px' } }, cardTitle('sliders-horizontal', 'Ajustes'),
-        row('Duração do clipe', null, seg(cfg.seconds, [[15, '15 s'], [30, '30 s'], [60, '60 s']], v => { cfg.seconds = v; saveCfg(); })),
+        row('Duração do clipe', null, seg(cfg.seconds, [[15, '15 s'], [30, '30 s'], [60, '60 s'], [120, '2 min'], [300, '5 min']], v => { cfg.seconds = v; saveCfg(); })),
+        row('Qualidade', 'Espaço temporário em disco: cerca de 60, 110 ou 225 MB por minuto.', seg(cfg.quality, [['leve', 'Leve'], ['equilibrada', 'Equilibrada'], ['alta', 'Alta']], v => { cfg.quality = v; saveCfg(); })),
+        row('Gravar o som do Windows', 'Jogo, música e chamadas que estiverem tocando.', sw(cfg.audio, b => { cfg.audio = !cfg.audio; b.classList.toggle('on', cfg.audio); b.setAttribute('aria-checked', String(cfg.audio)); b.dataset.tip = tr(cfg.audio ? 'Desligar' : 'Ligar'); saveCfg(); })),
+        row('Tecla para salvar o clipe', null, keyInput(cfg.key, v => { cfg.key = v; saveCfg().then(render); })),
+        row('Tecla para gravar sem limite', 'Aperte de novo para encerrar e salvar.', keyInput(cfg.recKey, v => { cfg.recKey = v; saveCfg(); })),
         row('Quadros por segundo', 'Mais quadros = mais suave e mais pesado.', seg(cfg.fps, [[30, '30'], [60, '60']], v => { cfg.fps = v; saveCfg(); })),
         row('Pasta dos clipes', st.outDir, btn('Escolher…', '', async () => { const d = await api('clips:pickFolder'); if (d) { st.outDir = d; toast('Pasta alterada.'); render(); refreshList(); } }, 'folder-open')),
-        running ? el('p', { class: 'small dim' }, 'Mudanças de duração e quadros valem na próxima vez que ligar a gravação.') : null),
+        running ? el('p', { class: 'small dim' }, 'Qualidade, quadros e som valem na próxima vez que ligar a gravação.') : null),
       el('details', { class: 'more', style: { marginBottom: '10px' } }, el('summary', {}, icon('chevron-right', 14), 'Registro do FFmpeg'), log),
       sectionTitle('Clipes salvos', btn('Abrir pasta', '', () => api('clips:open'), 'folder-open')),
       card({ style: { padding: 0 } }, listBox));
@@ -986,7 +1013,7 @@ PAGES.jogos = async root => {
   const games = await api('games:list');
   let tab = 'Todos', q = '';
   const grid = el('div', { class: 'gamegrid' }), chips = el('div', { class: 'chips' });
-  const stores = ['Todos', 'Steam', 'Epic', 'Adicionado'];
+  const stores = ['Todos', 'Steam', 'Epic', 'EA', 'Battle.net', 'Xbox', 'Adicionado'].filter(s => s === 'Todos' || s === 'Adicionado' || games.some(g => g.store === s));
   function render() {
     chips.replaceChildren(...stores.map(s => el('button', { class: 'chip' + (tab === s ? ' on' : ''), onclick: () => { tab = s; render(); } }, `${s} ${s === 'Todos' ? games.length : games.filter(g => g.store === s).length}`)));
     const vis = games.filter(g => (tab === 'Todos' || g.store === tab) && (!q || g.name.toLowerCase().includes(q)));
@@ -1017,9 +1044,22 @@ PAGES.jogos = async root => {
           COLOR_PRESETS.map(([name], i) => el('option', { value: i, selected: match && COLOR_PRESETS[i] === match }, name)));
         return el('div', { class: 'opt', style: { marginBottom: '8px', alignItems: 'flex-start' } }, el('div', { style: { width: '100%' } }, el('b', {}, 'Cores durante o jogo'), el('span', { class: 'sub' }, 'Entram quando o jogo abre, mesmo fora do AfinaPC, e saem quando ele fecha. O AfinaPC precisa estar aberto, mesmo que na bandeja.'), sel));
       })(),
+      (() => {
+        const o = { mode: null, pos: null, metrics: null, ...(g.settings && g.settings.overlay) };
+        const put = async () => { const r = await safe(() => api('games:overlay', g.id, o)); if (r) { g.settings = r; toast('Overlay do jogo salvo.'); render(); } };
+        const pick = (val, opts, on) => el('select', { class: 'select', onchange: e => { on(e.target.value || null); put(); } }, opts.map(([v, l]) => el('option', { value: v, selected: v === (val || '') }, l)));
+        const items = el('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))', gap: '2px 12px', marginTop: '8px' } });
+        const drawItems = () => { items.replaceChildren(...(o.metrics ? OVERLAY_ITEMS.map(([k, l]) => el('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' } }, el('input', { type: 'checkbox', class: 'cb', checked: !!o.metrics[k], onchange: e => { o.metrics[k] = e.target.checked; put(); } }), l)) : [])); translateTree(items); };
+        drawItems();
+        return el('div', { class: 'opt', style: { marginBottom: '8px', alignItems: 'flex-start' } }, el('div', { style: { width: '100%' } }, el('b', {}, 'Overlay neste jogo'), el('span', { class: 'sub' }, 'Vale enquanto o jogo estiver aberto; depois volta ao que está na página Overlay.'),
+          el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', margin: '6px 0' } },
+            pick(o.mode, [['', 'Igual ao geral'], ['on', 'Ligar com o jogo'], ['off', 'Desligar no jogo']], v => { o.mode = v; }),
+            pick(o.pos, [['', 'Posição geral'], ...OVERLAY_POS.filter(([v]) => v !== 'xy' || S.cfg.overlay.xy)], v => { o.pos = v; })),
+          el('label', { style: { display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' } }, el('input', { type: 'checkbox', class: 'cb', checked: !!o.metrics, onchange: e => { o.metrics = e.target.checked ? { ...S.cfg.overlay.metrics } : null; drawItems(); put(); } }), 'Escolher itens só para este jogo'), items));
+      })(),
       g.store === 'Adicionado' ? btn('Remover da lista', 'ghost sm', async () => { await api('games:remove', g.id); document.querySelector('.modal-bg').remove(); go('jogos'); }, 'trash-2') : null));
   }
-  root.append(head('gamepad-2', 'Jogos', 'Sua biblioteca da Steam, da Epic e os jogos que você adicionar. "Preparar e jogar" libera RAM, aplica os ajustes do jogo e abre ele.',
+  root.append(head('gamepad-2', 'Jogos', 'Sua biblioteca da Steam, Epic, EA, Battle.net e Xbox, e os jogos que você adicionar. "Preparar e jogar" libera RAM, aplica os ajustes do jogo e abre ele.',
     btn('Adicionar jogo (.exe)…', '', async () => { if (await safe(() => api('games:pick'))) go('jogos'); }, 'folder-open'),
     btn('Procurar de novo', '', () => go('jogos'), 'refresh-cw')),
   el('div', { class: 'row-tools' }, searchBox('Buscar na biblioteca…', v => { q = v; render(); })), chips, grid,

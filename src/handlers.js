@@ -15,13 +15,16 @@ const DEFAULT_CFG = {
   theme: 'roxo', uiRev: 2, userName: '', userEmail: '', effects: true, restorePoint: true, closeToTray: true, startWithWindows: false,
   ramAuto: false, games: [], gameSettings: {}, lastClean: null, lastBoost: null,
   color: { enabled: false, monitors: {} },
-  clips: { enabled: false, seconds: 30, fps: 30, segment: 5, key: 'Alt+F10', folder: null },
+  clips: { seconds: 30, fps: 60, quality: 'equilibrada', audio: true, key: 'Alt+F10', recKey: 'Alt+F9', folder: null },
   navOrder: [], seenTour: false, lang: 'pt',
   overlay: {
     enabled: false, key: 'F7', pos: 'tl', format: 'v', opacity: 70, size: 100,
-    metrics: { fps: true, frametime: true, low: true, cpu: true, cpuT: true, cpuMhz: false, gpu: true, gpuT: true, gpuMhz: false, gpuW: false, vram: false, ram: true },
+    xy: null, metrics: { game: false, fps: true, frametime: true, low: true, cpu: true, cpuT: true, cpuMhz: false, gpu: true, gpuT: true, gpuMhz: false, gpuW: false, vram: false, ram: true },
   },
 };
+
+// Cantos, ou 'xy': o ponto escolhido ao arrastar o overlay na tela.
+const OVERLAY_POS = ['tl', 'tr', 'bl', 'br', 'xy'];
 
 function create(ctx) {
   const send = (ch, p) => ctx.send(ch, p);
@@ -31,7 +34,7 @@ function create(ctx) {
     const c = U.readJson('config.json', {});
     // O config salvo guarda o tema padrão antigo: quem estava no rosa de fábrica passa para o roxo uma única vez.
     if (!c.uiRev && c.theme === 'rosa') c.theme = 'roxo';
-    return { ...DEFAULT_CFG, ...c, overlay: { ...DEFAULT_CFG.overlay, ...(c.overlay || {}), metrics: { ...DEFAULT_CFG.overlay.metrics, ...((c.overlay || {}).metrics || {}) } } };
+    return { ...DEFAULT_CFG, ...c, clips: { ...DEFAULT_CFG.clips, ...(c.clips || {}) }, overlay: { ...DEFAULT_CFG.overlay, ...(c.overlay || {}), metrics: { ...DEFAULT_CFG.overlay.metrics, ...((c.overlay || {}).metrics || {}) } } };
   }
   function setCfg(patch) {
     const cur = getCfg();
@@ -427,7 +430,7 @@ function create(ctx) {
   const exeGuess = async dir => (await gameExes(dir))[0] || null;
   // Nomes de processo que indicam que o jogo está aberto (launchers não contam).
   async function gameNames(g) {
-    const exes = g.launch.type === 'exe' ? [g.exe] : [g.exe, ...await gameExes(g.dir)].filter(Boolean);
+    const exes = g.store === 'Adicionado' ? [g.exe] : [g.exe, ...await gameExes(g.dir)].filter(Boolean);
     const names = [...new Set(exes.map(e => path.basename(e).toLowerCase()))];
     const game = names.filter(n => !/launcher|server|config/.test(n));
     return game.length ? game : names;
@@ -469,7 +472,20 @@ function create(ctx) {
         } catch { /* ignora */ }
       }
     } catch { /* sem epic */ }
+    for (const g of await storeGames()) {
+      // O mesmo jogo pode aparecer em duas lojas (jogo da EA comprado na Steam): fica o primeiro.
+      if (games.some(x => inside(g.dir, x.dir))) continue;
+      const launch = g.store !== 'Xbox' ? { type: 'exe' } : g.aumid ? { type: 'app', aumid: g.aumid } : { type: 'exe' };
+      games.push({ id: `${g.store.toLowerCase()}:${g.id}`, store: g.store, name: g.name, dir: g.dir, exe: g.exe || null, launch });
+    }
     return games;
+  }
+  const inside = (p, dir) => { const r = path.relative(dir, p); return !r || (!r.startsWith('..') && !path.isAbsolute(r)); };
+  // A leitura pelo PowerShell leva mais de 1 s: vale por 1 minuto.
+  let storeCache = null, storeAt = 0;
+  async function storeGames() {
+    if (!storeCache || Date.now() - storeAt > 60000) { storeCache = [].concat(U.parseJson(await psFile('games.ps1'), []) || []); storeAt = Date.now(); }
+    return storeCache;
   }
   // Capa que a própria Steam já guardou no disco (algumas versões usam uma subpasta com hash).
   async function gameCover(id) {
@@ -486,7 +502,8 @@ function create(ctx) {
   }
   async function gamesList() {
     const cfg = getCfg();
-    const games = await detectGames();
+    // Jogo que a pessoa adicionou à mão continua sendo dela: a versão detectada na mesma pasta não aparece de novo.
+    const games = (await detectGames()).filter(d => d.store === 'Steam' || d.store === 'Epic' || !cfg.games.some(g => inside(g.exe, d.dir)));
     for (const g of cfg.games) games.push({ id: g.id, store: 'Adicionado', name: g.name, dir: path.dirname(g.exe), exe: g.exe, launch: { type: 'exe', exe: g.exe } });
     for (const g of games) { g.settings = cfg.gameSettings[g.id] || {}; }
     return games.sort((a, b) => a.name.localeCompare(b.name));
@@ -516,6 +533,20 @@ function create(ctx) {
     setCfg({ gameSettings: { ...cfg.gameSettings, [id]: s } });
     return s;
   }
+  // Overlay próprio do jogo: ligar/desligar sozinho, posição e itens. null volta ao geral.
+  async function gameOverlay(id, o) {
+    let overlay = null;
+    if (o) {
+      overlay = { mode: ['on', 'off'].includes(o.mode) ? o.mode : null, pos: OVERLAY_POS.includes(o.pos) ? o.pos : null, metrics: null };
+      if (o.metrics) overlay.metrics = Object.fromEntries(Object.keys(DEFAULT_CFG.overlay.metrics).map(k => [k, !!o.metrics[k]]));
+      if (!overlay.mode && !overlay.pos && !overlay.metrics) overlay = null;
+    }
+    if (overlay && !(await gameNames(await resolveGame(id))).length) throw new Error('Não encontrei o executável deste jogo. Use "Adicionar jogo (.exe)".');
+    const cfg = getCfg();
+    const s = { ...(cfg.gameSettings[id] || {}), overlay };
+    setCfg({ gameSettings: { ...cfg.gameSettings, [id]: s } });
+    return s;
+  }
   async function gamePlay(id) {
     const g = await resolveGame(id); const cfg = getCfg(); const s = cfg.gameSettings[id] || {};
     if (s.profile) {
@@ -527,7 +558,9 @@ function create(ctx) {
     await ramFree();
     if (g.launch.type === 'steam') await ctx.openExternal('steam://rungameid/' + g.launch.appid);
     else if (g.launch.type === 'epic') await ctx.openExternal(g.launch.uri);
-    else await run('explorer.exe', [g.launch.exe]);
+    else if (g.launch.type === 'app') await run('explorer.exe', ['shell:AppsFolder\\' + g.launch.aumid]);
+    else if (g.exe) await run('explorer.exe', [g.exe]);
+    else throw new Error('Não encontrei o executável deste jogo. Use "Adicionar jogo (.exe)".');
     if (s.priority && g.exe) {
       const name = path.basename(g.exe, '.exe').replace(/[^A-Za-z0-9._ -]/g, '');
       if (name) ps(`for($i=0;$i -lt 18;$i++){ $p=Get-Process -Name '${name}' -ErrorAction SilentlyContinue; if($p){ $p | ForEach-Object { $_.PriorityClass='High' }; break }; Start-Sleep -Seconds 5 }`, { timeout: 120000 });
@@ -623,18 +656,18 @@ function create(ctx) {
     for (const m of await colorMonitors()) await colorRun(m.dev, sanitizeColor(c.enabled ? (c.monitors || {})[m.dev] : null));
   }
 
-  // ───────────── Segundo plano: cores por jogo e RAM automática ─────────────
+  // ───────────── Segundo plano: ajustes por jogo e RAM automática ─────────────
   const TICK = 5000, RAM_LIMIT = 0.85, RAM_WAIT = 10 * 60000, NAMES_TTL = 10 * 60000;
-  let bgTimer = null, bgStop = false, bgJob = Promise.resolve(), gameSt = watch.IDLE, namesKey = '', namesAt = 0, namesById = {}, ramAt = 0;
-  async function coloredGames() {
-    const gs = getCfg().gameSettings; const ids = Object.keys(gs).filter(id => gs[id] && gs[id].color);
+  let bgTimer = null, bgStop = false, bgJob = Promise.resolve(), gameSt = watch.IDLE, namesKey = '', namesAt = 0, namesById = {}, ramAt = 0, colorOn = '';
+  async function watchedGames() {
+    const gs = getCfg().gameSettings; const ids = Object.keys(gs).filter(id => gs[id] && (gs[id].color || gs[id].overlay));
     const key = ids.join('|');
     if (ids.length && (key !== namesKey || Date.now() - namesAt > NAMES_TTL)) {
       const next = {};
       for (const g of await gamesList()) if (ids.includes(g.id)) next[g.id] = await gameNames(g);
       namesById = next; namesKey = key; namesAt = Date.now();
     }
-    return ids.filter(id => namesById[id]).map(id => ({ id, names: namesById[id], color: gs[id].color }));
+    return ids.filter(id => namesById[id]).map(id => ({ id, names: namesById[id], set: { color: gs[id].color || null, overlay: gs[id].overlay || null } }));
   }
   async function runningNames() {
     const x = await run('tasklist', ['/fo', 'csv', '/nh'], { timeout: 15000 });
@@ -642,13 +675,16 @@ function create(ctx) {
     return x.code === 0 && names.length ? new Set(names) : null;
   }
   async function bgTick() {
-    const games = await coloredGames();
+    const games = await watchedGames();
     if (games.length || gameSt.id) {
       const r = watch.step(gameSt, games, games.length ? await runningNames() : new Set());
       if (bgStop) return;
       gameSt = r.st;
-      if (r.action === 'apply') await colorApplyAll(r.color);
-      if (r.action === 'restore') await colorRestore();
+      if (r.action) {
+        const { color = null, overlay = null } = r.set || {}, key = color ? JSON.stringify(color) : '';
+        if (ctx.onGame) ctx.onGame(overlay);
+        if (key !== colorOn) { colorOn = key; if (color) await colorApplyAll(color); else await colorRestore(); }
+      }
     }
     if (getCfg().ramAuto && 1 - os.freemem() / os.totalmem() > RAM_LIMIT && Date.now() - ramAt > RAM_WAIT) {
       ramAt = Date.now();
@@ -661,7 +697,7 @@ function create(ctx) {
   ctx.background = {
     start() { if (U.isWin) bgLoop(); },
     // Ao sair do app com um jogo aberto, devolve as cores da tela.
-    async stop() { bgStop = true; clearTimeout(bgTimer); await bgJob; if (gameSt.id) { gameSt = watch.IDLE; await colorRestore(); } },
+    async stop() { bgStop = true; clearTimeout(bgTimer); await bgJob; if (colorOn) { colorOn = ''; await colorRestore(); } },
   };
 
   // ───────────── Início com o Windows ─────────────
@@ -740,7 +776,7 @@ function create(ctx) {
     'restore:create': () => T.restorePoint('Ponto manual'),
     'def:status': defStatus, 'def:allow': on => defAllow(!!on),
     'games:list': gamesList, 'games:cover': id => gameCover(id), 'games:add': e => gameAdd(e), 'games:pick': async () => { const f = await ctx.showOpen({ filters: [{ name: 'Executável', extensions: ['exe'] }] }); if (!f) return false; return gameAdd(f); },
-    'games:remove': id => gameRemove(id), 'games:setting': (id, k, v) => gameSetting(id, k, v), 'games:color': (id, c) => gameColor(id, c), 'games:play': id => gamePlay(id),
+    'games:remove': id => gameRemove(id), 'games:setting': (id, k, v) => gameSetting(id, k, v), 'games:overlay': (id, o) => gameOverlay(id, o), 'games:color': (id, c) => gameColor(id, c), 'games:play': id => gamePlay(id),
     'apps:list': () => appsData(), 'apps:installed': appsInstalled, 'apps:act': (a, ids) => appsAct(a, ids),
     'net:packets': (t, r, s) => netPackets(t, r, s), 'net:route': t => netRoute(t),
     'color:get': () => colorGet(), 'color:apply': (dev, s) => colorApply(dev, s), 'color:reset': dev => colorReset(dev), 'color:resetAll': () => colorResetAll(), 'color:applySaved': () => colorApplySaved(),

@@ -6,6 +6,7 @@ const { spawn } = require('child_process');
 const U = require('./src/util');
 const { create } = require('./src/handlers');
 const { FpsMeter } = require('./src/fps');
+const { createClips } = require('./src/clips');
 
 app.setName('AfinaPC');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -49,12 +50,53 @@ function onSample(s) {
 
 // ───────────── Overlay ─────────────
 let cfgRef = null;
+let overlayShown = false, setCfg = null;
 const overlayOn = () => overlay && !overlay.isDestroyed() && overlay.isVisible();
+
+// Ajustes do overlay valendo agora: os gerais, com os do jogo aberto por cima.
+let gameOverlay = null, dragging = false;
+function overlayCfg() {
+  const o = cfgRef.overlay, g = gameOverlay || {};
+  return { ...o, pos: g.pos || o.pos, metrics: g.metrics || o.metrics };
+}
+function pushOverlay() {
+  if (overlay && !overlay.isDestroyed()) { overlay.webContents.send('overlay:settings', overlayCfg()); placeOverlay(); }
+  if (win && !win.isDestroyed()) win.webContents.send('overlay:settings', cfgRef.overlay);
+}
+function onGame(g) {
+  gameOverlay = g;
+  showOverlay(g && g.mode ? g.mode === 'on' : cfgRef.overlay.enabled);
+  pushOverlay();
+}
+// Arrastar: o overlay normalmente ignora o mouse; aqui ele passa a aceitar até a pessoa concluir.
+function dragOverlay(on) {
+  if (on === dragging) return cfgRef.overlay;
+  if (on) {
+    showOverlay(true); dragging = true;
+    overlay.setIgnoreMouseEvents(false);
+    overlay.webContents.send('overlay:drag', true);
+    return cfgRef.overlay;
+  }
+  dragging = false;
+  if (!overlay || overlay.isDestroyed()) return cfgRef.overlay;
+  const b = overlay.getBounds(), d = screen.getDisplayMatching(b), s = d.workArea;
+  const part = (v, room) => room > 0 ? Math.max(0, Math.min(1, v / room)) : 0;
+  overlay.setIgnoreMouseEvents(true);
+  overlay.webContents.send('overlay:drag', false);
+  setCfg({ overlay: { pos: 'xy', xy: { display: d.id, x: part(b.x - s.x, s.width - b.width), y: part(b.y - s.y, s.height - b.height) } } });
+  if (!(gameOverlay && gameOverlay.mode ? gameOverlay.mode === 'on' : cfgRef.overlay.enabled)) showOverlay(false);
+  return cfgRef.overlay;
+}
 
 function placeOverlay() {
   if (!overlay || overlay.isDestroyed() || !cfgRef) return;
-  const d = screen.getPrimaryDisplay().workArea; const b = overlay.getBounds(); const m = 12;
-  const pos = cfgRef.overlay.pos;
+  if (dragging) return;
+  const b = overlay.getBounds(); const m = 12; const { pos, xy } = overlayCfg();
+  if (pos === 'xy' && xy) {
+    const s = (screen.getAllDisplays().find(x => x.id === xy.display) || screen.getPrimaryDisplay()).workArea;
+    return overlay.setPosition(Math.round(s.x + xy.x * Math.max(0, s.width - b.width)), Math.round(s.y + xy.y * Math.max(0, s.height - b.height)));
+  }
+  const d = screen.getPrimaryDisplay().workArea;
   const x = pos.endsWith('r') ? d.x + d.width - b.width - m : d.x + m;
   const y = pos.startsWith('b') ? d.y + d.height - b.height - m : d.y + m;
   overlay.setPosition(Math.round(x), Math.round(y));
@@ -68,12 +110,14 @@ function ensureOverlay() {
   overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setIgnoreMouseEvents(true);
   overlay.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
-  overlay.on('closed', () => { overlay = null; });
+  overlay.on('closed', () => { overlay = null; overlayShown = false; });
 }
 function showOverlay(on) {
+  if (on === overlayShown) return;
+  overlayShown = on;
   if (on) {
     ensureOverlay();
-    const go = () => { placeOverlay(); overlay.showInactive(); startSampler(); overlay.webContents.send('overlay:settings', cfgRef.overlay); };
+    const go = () => { if (!overlayShown || !overlay) return; placeOverlay(); overlay.showInactive(); startSampler(); overlay.webContents.send('overlay:settings', overlayCfg()); if (dragging) overlay.webContents.send('overlay:drag', true); };
     if (overlay.webContents.isLoading()) overlay.webContents.once('did-finish-load', go); else go();
   } else if (overlay && !overlay.isDestroyed()) { overlay.hide(); stopSampler(); fps.stop(); }
 }
@@ -82,18 +126,20 @@ function registerKey() {
   if (!cfgRef) return;
   try {
     globalShortcut.register(cfgRef.overlay.key, () => {
-      const on = !overlayOn(); showOverlay(on);
-      cfgRef.overlay.enabled = on; U.writeJson('config.json', cfgRef);
-      send('overlay:settings', cfgRef.overlay);
+      const on = !overlayOn();
+      // Num jogo com regra própria, a tecla vale só para esta partida.
+      if (gameOverlay && gameOverlay.mode) return showOverlay(on);
+      setCfg({ overlay: { enabled: on } });
     });
   } catch { /* tecla inválida */ }
-  if (clipProc && cfgRef.clips && cfgRef.clips.key) {
-    try { globalShortcut.register(cfgRef.clips.key, () => { saveClip().then(r => { if (r.ok) send('toast', { msg: 'Clipe salvo.', kind: '' }); else send('toast', { msg: r.error, kind: 'warn' }); }); }); } catch { /* tecla inválida */ }
+  if (clips.state().running) {
+    // O bipe avisa quem está no jogo, sem ver a janela do app.
+    const done = r => { shell.beep(); send('toast', r.ok ? { msg: r.recording ? 'Gravando sem limite.' : 'Clipe salvo.', kind: '' } : { msg: r.error, kind: 'warn' }); };
+    for (const [key, fn] of [[cfgRef.clips.key, clips.save], [cfgRef.clips.recKey, clips.record]]) { try { globalShortcut.register(key, () => { fn().then(done); }); } catch { /* tecla inválida */ } }
   }
 }
 
-// ───────────── Clipes (buffer rotativo de tela via FFmpeg) ─────────────
-let clipProc = null;
+// ───────────── Clipes (gravação em src/clips.js) ─────────────
 const fsp = require('fs');
 
 async function findFfmpeg() {
@@ -112,46 +158,25 @@ function clipOutDir() {
   const d = custom || path.join(app.getPath('videos'), 'AfinaPC');
   fsp.mkdirSync(d, { recursive: true }); return d;
 }
-function clipWrap() { const c = cfgRef.clips; return Math.ceil(c.seconds / c.segment) + 2; }
 
-async function startClips() {
-  if (clipProc) return { ok: true, running: true };
-  const ff = await findFfmpeg();
-  if (!ff) return { ok: false, error: 'FFmpeg não encontrado. Instale pelo botão Instalar FFmpeg.' };
-  const c = cfgRef.clips, buf = clipBufDir();
-  for (const f of fsp.readdirSync(buf)) { if (/^buffer_\d+\.ts$/.test(f)) { try { fsp.unlinkSync(path.join(buf, f)); } catch { /* ignora */ } } }
-  const args = [
-    '-y', '-f', 'gdigrab', '-framerate', String(c.fps), '-i', 'desktop',
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', String(c.fps),
-    '-f', 'segment', '-segment_time', String(c.segment), '-segment_wrap', String(clipWrap()),
-    '-reset_timestamps', '1', path.join(buf, 'buffer_%03d.ts'),
-  ];
-  clipProc = spawn(ff, args, { windowsHide: true });
-  clipProc.stderr.on('data', d => send('job:log', { job: 'clips', text: d.toString('utf8') }));
-  clipProc.on('exit', () => { clipProc = null; registerKey(); send('clips:state', { running: false }); });
-  registerKey();
-  send('clips:state', { running: true });
-  return { ok: true, running: true };
-}
-function stopClips() { if (clipProc) { clipProc.kill('SIGINT'); setTimeout(() => { if (clipProc) clipProc.kill(); }, 1500); } return { ok: true, running: false }; }
+// O FFmpeg não capta o som do Windows; o Chromium capta. Uma janela oculta faz isso e manda o PCM.
+let audioWin = null, onPcm = null;
+const clipAudio = {
+  async start(cb) {
+    clipAudio.stop();
+    const w = audioWin = new BrowserWindow({ show: false, width: 200, height: 100, webPreferences: { preload: path.join(__dirname, 'preload.js'), partition: 'clip-audio', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+    // O vídeo é obrigatório no pedido: entrega a própria janela vazia, que é descartada em seguida.
+    w.webContents.session.setDisplayMediaRequestHandler((req, done) => done({ video: req.frame, audio: 'loopback' }));
+    onPcm = cb;
+    try {
+      await w.loadFile(path.join(__dirname, 'renderer', 'audio.html'));
+      await Promise.race([w.webContents.executeJavaScript('window.startCapture()', true), new Promise((_, no) => setTimeout(() => no(new Error('tempo esgotado')), 8000))]);
+    } catch (e) { clipAudio.stop(); throw e; }
+  },
+  stop() { onPcm = null; if (audioWin && !audioWin.isDestroyed()) audioWin.destroy(); audioWin = null; },
+};
+const clips = createClips({ getCfg: () => cfgRef.clips, bufDir: clipBufDir, outDir: clipOutDir, findFfmpeg, audio: clipAudio, send: (ch, p) => { if (ch === 'clips:state') registerKey(); send(ch, p); }, toast: (msg, kind) => send('toast', { msg, kind }) });
 
-async function saveClip() {
-  if (!clipProc) return { ok: false, error: 'A gravação não está ligada.' };
-  const ff = await findFfmpeg(); if (!ff) return { ok: false, error: 'FFmpeg não encontrado.' };
-  const c = cfgRef.clips, buf = clipBufDir();
-  const segs = fsp.readdirSync(buf).filter(f => /^buffer_\d+\.ts$/.test(f))
-    .map(f => ({ f, t: fsp.statSync(path.join(buf, f)).mtimeMs })).sort((a, b) => a.t - b.t);
-  if (segs.length < 2) return { ok: false, error: 'Buffer ainda vazio. Espere alguns segundos.' };
-  const wanted = Math.ceil(c.seconds / c.segment);
-  const chosen = segs.slice(0, -1).slice(-wanted); // ignora o segmento em gravação
-  const listPath = path.join(buf, 'concat.txt');
-  fsp.writeFileSync(listPath, chosen.map(s => `file '${path.join(buf, s.f).replace(/'/g, "'\\''")}'`).join('\n'), 'utf8');
-  const out = path.join(clipOutDir(), `clipe-${new Date().toISOString().replace(/[:.]/g, '-')}.mp4`);
-  const r = await U.run(ff, ['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', out], { anyOS: true, timeout: 60000 });
-  if (r.code !== 0 || !fsp.existsSync(out)) return { ok: false, error: 'Falha ao salvar o clipe.' };
-  send('clips:saved', { file: out });
-  return { ok: true, file: out };
-}
 function listClips() {
   const d = clipOutDir();
   return fsp.readdirSync(d).filter(f => f.toLowerCase().endsWith('.mp4'))
@@ -180,7 +205,7 @@ function createWindow() {
 }
 
 // O que só funciona com o app aberto: com algo disso ligado, fechar a janela deixa o app na bandeja.
-const worksInTray = c => c.overlay.enabled || c.startWithWindows || c.ramAuto || Object.values(c.gameSettings).some(g => g && g.color);
+const worksInTray = c => clips.state().running || c.overlay.enabled || c.startWithWindows || c.ramAuto || Object.values(c.gameSettings).some(g => g && (g.color || g.overlay));
 
 function createTray() {
   const img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 });
@@ -214,19 +239,23 @@ app.whenReady().then(() => {
     onConfig: (cfg, patch) => {
       cfgRef = cfg;
       if ('theme' in patch && win && !win.isDestroyed()) win.setTitleBarOverlay(titleBar());
+      if (patch.clips) registerKey();
       if (patch.overlay) {
         if ('enabled' in patch.overlay) showOverlay(!!patch.overlay.enabled);
         if (patch.overlay.key) registerKey();
-        if (overlay && !overlay.isDestroyed()) { overlay.webContents.send('overlay:settings', cfg.overlay); placeOverlay(); }
-        send('overlay:settings', cfg.overlay);
+        pushOverlay();
       }
     },
   };
+  ctx.onGame = onGame;
   const H = create(ctx);
+  setCfg = H['cfg:set'];
   cfgRef = H['cfg:get']();
 
   // Handlers que dependem do Electron
-  H['overlay:resize'] = (w, h) => { if (overlay && !overlay.isDestroyed()) { overlay.setSize(Math.max(80, Math.min(900, Math.round(w))), Math.max(40, Math.min(900, Math.round(h)))); placeOverlay(); } return true; };
+  H['overlay:resize'] = (w, h) => { if (overlay && !overlay.isDestroyed()) { const s = [Math.max(80, Math.min(900, Math.ceil(w))), Math.max(40, Math.min(900, Math.ceil(h)))]; if (String(overlay.getSize()) !== String(s)) { overlay.setResizable(true); overlay.setSize(...s); overlay.setResizable(false); } placeOverlay(); } return true; };
+  H['overlay:get'] = () => overlayCfg();
+  H['overlay:drag'] = on => dragOverlay(!!on);
   H['sampler:start'] = () => { startSampler(); return true; };
   H['sampler:stop'] = () => { stopSampler(); return true; };
   H['shell:openData'] = () => shell.openPath(U.getDataDir());
@@ -246,14 +275,16 @@ app.whenReady().then(() => {
     return { ok: r.code === 0, out: (r.stdout + r.stderr).trim().slice(-500), exe: await fps.findExe() };
   };
 
-  H['clips:status'] = async () => ({ ffmpeg: await findFfmpeg(), running: !!clipProc, outDir: clipOutDir(), cfg: cfgRef.clips });
+  H['clips:status'] = async () => ({ ffmpeg: await findFfmpeg(), ...clips.state(), outDir: clipOutDir(), cfg: cfgRef.clips });
   H['clips:installFfmpeg'] = async () => {
     const r = await U.run('winget', ['install', '--id', 'Gyan.FFmpeg', '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], { timeout: 300000 });
     return { ok: r.code === 0, out: (r.stdout + r.stderr).trim().slice(-500), ffmpeg: await findFfmpeg() };
   };
-  H['clips:start'] = () => startClips();
-  H['clips:stop'] = () => stopClips();
-  H['clips:save'] = () => saveClip();
+  H['clips:start'] = () => clips.start();
+  H['clips:pcm'] = pcm => { if (onPcm && pcm instanceof Int16Array) onPcm(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength)); };
+  H['clips:record'] = () => clips.record();
+  H['clips:stop'] = () => clips.stop();
+  H['clips:save'] = () => clips.save();
   H['clips:list'] = () => listClips();
   H['clips:open'] = () => shell.openPath(clipOutDir());
   H['clips:pickFolder'] = async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return clipOutDir(); cfgRef = H['cfg:set']({ clips: { ...cfgRef.clips, folder: r.filePaths[0] } }); return clipOutDir(); };
@@ -277,10 +308,10 @@ app.whenReady().then(() => {
 app.on('before-quit', e => {
   quitting = true;
   if (!background) return;
-  // O Electron não espera promessas ao sair: segura a saída até as cores do jogo voltarem (no máximo 8 s).
+  // O Electron não espera promessas ao sair: segura a saída até as cores do jogo voltarem e a gravação em curso ser salva.
   e.preventDefault();
   const bg = background; background = null;
-  Promise.race([bg.stop().catch(() => {}), new Promise(r => setTimeout(r, 8000))]).then(() => app.quit());
+  Promise.race([Promise.all([bg.stop().catch(() => {}), clips.stop().catch(() => {})]), new Promise(r => setTimeout(r, clips.state().recording ? 60000 : 8000))]).then(() => app.quit());
 });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampler) sampler.kill(); if (clipProc) clipProc.kill(); fps.stop(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampler) sampler.kill(); clips.kill(); fps.stop(); });
 app.on('window-all-closed', () => { if (quitting || !cfgRef || !cfgRef.overlay.enabled) app.quit(); });

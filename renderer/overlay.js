@@ -9,6 +9,7 @@ function render() {
   const m = cfg.metrics, s = last;
   const f = s.fps || {};
   const items = [];
+  if (m.game) items.push(['JOGO', fmt(s.fg).replace(/[<>&]/g, '')]);
   if (m.fps) items.push(['FPS', fmt(f.fps)]);
   if (m.frametime) items.push(['FRAME', f.ms !== undefined ? f.ms + ' ms' : '—']);
   if (m.low) items.push(['1% LOW', fmt(f.low)]);
@@ -30,4 +31,5 @@ function render() {
 
 window.afina.on('overlay:settings', c => { cfg = c; render(); });
 window.afina.on('sampler:data', s => { last = s; render(); });
-window.afina.call('cfg:get').then(c => { cfg = c.overlay; render(); });
+window.afina.on('overlay:drag', on => document.body.classList.toggle('drag', on));
+window.afina.call('overlay:get').then(c => { cfg = c; render(); });
