@@ -160,10 +160,13 @@ function listClips() {
 }
 
 // ───────────── Janela principal ─────────────
+// Botões da janela na cor do tema (a barra de título é desenhada pelo app).
+const LIGHT_THEMES = ['roxo-claro', 'rosa-claro', 'claro'];
+const titleBar = () => ({ color: '#00000000', symbolColor: LIGHT_THEMES.includes(cfgRef && cfgRef.theme) ? '#17132b' : '#F5F5FF', height: 34 });
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 980, minHeight: 640, show: !startHidden, backgroundColor: '#080817',
-    title: 'AfinaPC', autoHideMenuBar: true, icon: path.join(__dirname, 'build', 'icon.png'),
+    title: 'AfinaPC', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: titleBar(), icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.setMenu(null);
@@ -207,6 +210,7 @@ app.whenReady().then(() => {
     showOpen: async o => { const r = await dialog.showOpenDialog(win, { ...o, properties: ['openFile'] }); return r.canceled ? null : r.filePaths[0]; },
     onConfig: (cfg, patch) => {
       cfgRef = cfg;
+      if ('theme' in patch && win && !win.isDestroyed()) win.setTitleBarOverlay(titleBar());
       if (patch.overlay) {
         if ('enabled' in patch.overlay) showOverlay(!!patch.overlay.enabled);
         if (patch.overlay.key) registerKey();

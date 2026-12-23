@@ -136,7 +136,7 @@ function ring(pct, big, small, size = 160, intro = false) {
   const arc = r => { const k = r * Math.SQRT1_2; return `M${100 - k} ${100 + k}A${r} ${r} 0 1 1 ${100 + k} ${100 + k}`; };
   const svg = `<svg class="arc" viewBox="0 0 200 200" fill="none" stroke-linecap="round" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="16" y1="0" x2="184" y2="0"><stop offset=".25" stop-color="var(--accent)"/><stop offset=".8" stop-color="var(--info)"/></linearGradient></defs>
 <path class="halo" d="${arc(96)}" stroke-width="1.5"/><path class="tr" d="${arc(82)}" stroke-width="13"/>${p > 0 ? `<path class="val" d="${arc(82)}" stroke="url(#${id})" stroke-width="13" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="${(100 - p).toFixed(1)}"/>` : ''}</svg>`;
-  return el('div', { class: 'ring' + (intro ? ' intro' : ''), style: { '--size': size + 'px' } }, el('div', { html: svg, style: { position: 'absolute', inset: 0 } }), el('div', { style: { position: 'relative' } }, big.nodeType ? big : el('b', {}, big), small.nodeType ? small : el('small', {}, small)));
+  return el('div', { class: 'ring' + (intro ? ' intro' : ''), style: { '--size': size + 'px' } }, el('div', { html: svg, style: { position: 'absolute', inset: 0 } }), el('div', { style: { position: 'relative' } }, big.nodeType ? big : el('b', String(big).length > 5 ? { style: { fontSize: size * .14 + 'px' } } : {}, big), small.nodeType ? small : el('small', {}, small)));
 }
 function spark(series, opts = {}) {
   const W = 600, H = opts.h || 90, gid = 'sg' + (++uid) + '_'; const max = opts.max || 100;
@@ -177,8 +177,8 @@ function logBox(job) {
 function summarize(results) {
   const ok = results.filter(r => r.ok).length, bad = results.filter(r => !r.ok);
   if (results.length === 0) toast('Nada a aplicar: já estava tudo ativo.');
-  else if (!bad.length) toast(`${ok} ajuste(s) concluído(s).`);
-  else toast(`${ok} concluído(s), ${bad.length} com problema: ${bad.map(b => b.error).slice(0, 2).join(' | ')}`, 'warn');
+  else if (!bad.length) toast(tf`${ok} ajuste(s) concluído(s).`);
+  else toast(tf`${ok} concluído(s), ${bad.length} com problema: ${bad.map(b => b.error).slice(0, 2).join(' | ')}`, 'warn');
 }
 function hashColor(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `linear-gradient(135deg, hsl(${(h % 90) + 215} 75% 56%), hsl(${(h % 60) + 245} 65% 26%))`; }
 const initials = s => s.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w[0])).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
@@ -305,7 +305,7 @@ async function go(id) {
   drawSubnav(id);
   const root = $('#page'); root.replaceChildren(skeleton());
   const page = el('div', { class: 'page-enter' });
-  try { await PAGES[id](page); } catch (e) { page.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), 'Erro ao abrir a página: ' + errMsg(e))); }
+  try { await PAGES[id](page); } catch (e) { page.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), tf`Erro ao abrir a página: ${errMsg(e)}`)); }
   if (S.page === id) { translateTree(page); root.replaceChildren(page); $('#main').scrollTop = 0; }
 }
 function renderBanner() {
@@ -353,7 +353,7 @@ const TIPS = [
   ['Menos programas abrindo junto com o Windows deixam a inicialização mais rápida.', 'inicializacao'],
   ['Deixe pelo menos 15% do disco livre: o Windows usa esse espaço para memória virtual e atualizações.', 'limpeza'],
   ['Antes de jogar, use "Preparar e jogar": ele libera RAM e aplica os ajustes daquele jogo.', 'jogos'],
-  ['Tudo o que o AfinaPC altera fica registrado e pode ser desfeito a qualquer momento.', 'restauracao'],
+  ['Cada ajuste aplicado pelo AfinaPC fica registrado e pode ser desfeito na página Restauração.', 'restauracao'],
 ];
 const goLink = (label, page) => el('button', { class: 'go', onclick: () => go(page) }, label, icon('arrow-right', 15));
 const arrowBtn = (label, cls, onclick, ic) => { const b = btn(label, cls, onclick, ic); b.append(icon('arrow-right', 16)); return b; };
@@ -467,7 +467,7 @@ PAGES.manut = async root => {
   function renderHist(h) {
     histBox.replaceChildren(...(h.length ? h.slice(0, 12).map(x => {
       const dur = x.end ? Math.max(1, Math.round((new Date(x.end) - new Date(x.at)) / 1000)) : null;
-      const d = el('details', { class: 'more' }, el('summary', {}, icon('chevron-right', 14), 'Ver etapas'), el('div', { class: 'small', style: { marginTop: '6px' } }, (x.steps || []).map(s => el('div', {}, (s.code === 0 ? '✓ ' : '⚠ ') + s.label + (s.code ? ` (código ${s.code})` : '')))));
+      const d = el('details', { class: 'more' }, el('summary', {}, icon('chevron-right', 14), 'Ver etapas'), el('div', { class: 'small', style: { marginTop: '6px' } }, (x.steps || []).map(s => el('div', {}, (s.code === 0 ? '✓ ' : '⚠ ') + s.label + (s.code ? tf` (código ${s.code})` : '')))));
       return el('div', { class: 'row hl' }, el('span', { class: 'dot ' + (x.ok ? '' : 'warn') }), el('div', { class: 'grow' }, el('b', {}, x.name), el('div', { class: 'sub' }, `${fmtDate(x.at)}${dur ? ' · ' + (dur > 90 ? Math.round(dur / 60) + ' min' : dur + ' s') : ''}`), d), el('span', { class: 'tag ' + (x.ok ? 'ok' : 'bad') }, x.ok ? 'Concluído' : 'Com avisos'));
     }) : [empty('history', 'Nenhuma verificação feita ainda.')]));
   }
@@ -481,7 +481,7 @@ PAGES.manut = async root => {
       if (!rows[m.index]) { rows[m.index] = el('div', { class: 'stp' }); stepsBox.append(rows[m.index]); }
       const ic = m.state === 'run' ? el('span', { class: 'spin' }) : icon(m.state === 'done' ? 'check' : 'triangle-alert', 18);
       rows[m.index].className = 'stp ' + m.state;
-      rows[m.index].replaceChildren(el('div', { class: 'si' }, ic), el('div', {}, el('b', {}, m.label), el('div', { class: 'sd' }, `Etapa ${m.index + 1} de ${m.total} · ${m.state === 'run' ? 'em andamento' : m.state === 'done' ? 'concluída' : 'terminou com aviso'}`)));
+      rows[m.index].replaceChildren(el('div', { class: 'si' }, ic), el('div', {}, el('b', {}, m.label), el('div', { class: 'sd' }, tf`Etapa ${m.index + 1} de ${m.total} · ${tr(m.state === 'run' ? 'em andamento' : m.state === 'done' ? 'concluída' : 'terminou com aviso')}`)));
     });
     S.cleanups.push(offLog, offStep);
     const r = await busy(b, () => safe(() => api('maint:run', id)));
@@ -496,12 +496,12 @@ PAGES.manut = async root => {
     head('wrench', 'Manutenção', 'Diagnóstico e reparo do Windows com as ferramentas oficiais da Microsoft (SFC, DISM, CHKDSK, netsh). Cada etapa e o resultado aparecem aqui.', btn('Fazer check-up', '', () => go('checkup'), 'heart-pulse'), weeklyBtn),
     el('div', { class: 'grid two' },
       card({}, cardTitle('calendar-check', 'Revisão semanal'), el('p', { class: 'muted' }, 'Ponto de restauração → SFC → DISM → CHKDSK (só leitura) → DNS → TRIM → temporários. Leva de 10 a 30 minutos e dá para usar o PC enquanto roda.'),
-        el('div', { class: 'small dim' }, hist[0] ? `Última: ${fmtDate(hist[0].at)} (${ago(hist[0].at)})` : 'Ainda não foi feita.')),
+        el('div', { class: 'small dim' }, hist[0] ? tf`Última: ${fmtDate(hist[0].at)} (${ago(hist[0].at)})` : 'Ainda não foi feita.')),
       card({}, cardTitle('activity', 'Andamento', cancelBtn), status, stepsBox, el('details', { class: 'more' }, el('summary', {}, icon('chevron-right', 14), 'Saída completa dos comandos'), log))),
     sectionTitle('Reparos individuais'),
     el('div', { class: 'grid' }, jobs.map(j => {
       const b = btn('Executar', 'sm', null, 'play'); b.onclick = () => runJob(j.id, j.name, b);
-      return card({ class: 'card hover tcard' }, el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, el('div', { class: 'sico', style: { width: '38px', height: '38px', borderRadius: '11px', display: 'grid', placeItems: 'center', color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, var(--panel2))' } }, icon(JOBICON[j.id] || 'wrench', 19)),
+      return card({ class: 'card hover tcard' }, el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, el('div', { class: 'sico', style: { width: '38px', height: '38px', borderRadius: '11px', display: 'grid', placeItems: 'center', color: 'var(--accent2)', background: 'color-mix(in srgb, var(--accent) 12%, var(--panel2))' } }, icon(JOBICON[j.id] || 'wrench', 19)),
         el('div', { class: 'tags' }, j.slow ? el('span', { class: 'tag' }, icon('clock', 11), 'Demorado') : null, j.reboot ? el('span', { class: 'tag reboot' }, 'Reinicia') : null)),
       el('h4', {}, j.name), el('div', { class: 'desc' }, j.desc), el('div', { class: 'foot' }, el('span', { class: 'st' }), b));
     })),
@@ -530,7 +530,7 @@ PAGES.memoria = async root => {
     if (!procs.length) list.replaceChildren(empty('memory-stick', 'Lista disponível só no Windows.'));
   }
   const freeBtn = btn('Otimizar memória', 'primary', null, 'zap');
-  freeBtn.onclick = () => busy(freeBtn, async () => { const r = await safe(() => api('ram:free')); if (r) toast(`Memória livre: ${fmtB(r.before)} → ${fmtB(r.after)}`); paint(await api('ram:info')); await refreshProcs(); });
+  freeBtn.onclick = () => busy(freeBtn, async () => { const r = await safe(() => api('ram:free')); if (r) toast(tf`Memória livre: ${fmtB(r.before)} → ${fmtB(r.after)}`); paint(await api('ram:info')); await refreshProcs(); });
   root.append(head('memory-stick', 'Memória', 'Uso da RAM agora, histórico da sessão e os programas que mais consomem. "Otimizar memória" esvazia a memória de trabalho dos processos sem fechar nada.', btn('Atualizar', '', () => go('memoria'), 'refresh-cw'), freeBtn),
     card({ style: { display: 'flex', gap: '28px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px' } }, ringBox, legend, chart),
     sectionTitle('Processos que mais consomem memória'), card({ style: { padding: 0 } }, list),
@@ -545,15 +545,28 @@ PAGES.meupc = async root => {
   const hw = await api('sys:hw', true);
   const sec = (ic, title, rows) => card({ class: 'card hover' }, cardTitle(ic, title), el('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v === undefined || v === null || v === '' ? '—' : String(v))])));
   const mem = [].concat(hw.mem || []), gpus = [].concat(hw.gpus || []), disks = [].concat(hw.disks || []), vols = [].concat(hw.vols || []);
+  const live = el('div', { class: 'live' }), hist = el('div', { class: 'grow' });
+  const key = (c, l) => el('span', {}, el('i', { style: { background: c } }), l);
+  const paint = s => {
+    if (!s) return;
+    const g = (l, pct, small) => el('div', {}, ring(pct || 0, nf0.format(pct || 0) + '%', small || l, 128), el('b', {}, l));
+    live.replaceChildren(g('CPU', s.cpu, s.cpuT ? s.cpuT + ' °C' : s.mhz ? nf1.format(s.mhz / 1000) + ' GHz' : ''), g('GPU', s.gpu, s.gpuT ? s.gpuT + ' °C' : s.vram ? nf1.format(s.vram / 1073741824) + ' GB' : ''), g('RAM', s.ram, nf1.format(s.ramUsed / 1073741824) + ' GB'));
+    const H = S.hist.slice(-120);
+    hist.replaceChildren(H.length > 2 ? spark([H.map(x => x.cpu), H.map(x => x.gpu), H.map(x => x.ram)], { h: 130, colors: ['--c-cpu', '--c-gpu', '--c-ram'].map(c => getComputedStyle(document.documentElement).getPropertyValue(c).trim()) }) : el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Coletando dados do monitor de desempenho…'));
+  };
+  live.append(el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Lendo os sensores…'));
   root.append(head('monitor', 'Meu PC', 'Ficha do hardware lida do próprio Windows.', btn('Atualizar', '', () => go('meupc'), 'refresh-cw')),
+    card({ style: { marginBottom: '14px' } }, cardTitle('activity', 'Uso em tempo real', el('div', { class: 'legend' }, key('var(--c-cpu)', 'CPU'), key('var(--c-gpu)', 'GPU'), key('var(--c-ram)', 'RAM'))), el('div', { class: 'livebox' }, live, hist)),
     el('div', { class: 'grid two' },
       sec('cpu', 'Processador', [['Modelo', hw.cpu && hw.cpu.name], ['Núcleos', hw.cpu && hw.cpu.cores], ['Threads', hw.cpu && hw.cpu.threads], ['Clock máximo', hw.cpu && hw.cpu.mhz ? hw.cpu.mhz + ' MHz' : '']]),
-      sec('circuit-board', 'Placa de vídeo', gpus.length ? gpus.flatMap((g, i) => [[gpus.length > 1 ? `Placa ${i + 1}` : 'Modelo', g.name], ['Driver', g.driver], ['Tela', g.w ? `${g.w}×${g.h} @ ${g.hz} Hz` : '']]) : [['Modelo', '']]),
+      sec('circuit-board', 'Placa de vídeo', gpus.length ? gpus.flatMap((g, i) => [[gpus.length > 1 ? tf`Placa ${i + 1}` : 'Modelo', g.name], ['Driver', g.driver], ['Tela', g.w ? `${g.w}×${g.h} @ ${g.hz} Hz` : '']]) : [['Modelo', '']]),
       sec('memory-stick', 'Memória RAM', [['Total', fmtB(mem.reduce((a, m) => a + (Number(m.cap) || 0), 0))], ['Pentes', mem.length], ...mem.map(m => [m.slot || 'Pente', `${fmtB(m.cap)} · ${m.speed || '?'} MHz · ${m.man || ''} ${m.part || ''}`])]),
       sec('layout-grid', 'Placa-mãe e BIOS', [['Placa-mãe', hw.board ? `${hw.board.man || ''} ${hw.board.product || ''}` : ''], ['BIOS', hw.bios ? hw.bios.ver : ''], ['Bateria', hw.battery ? 'Sim (notebook)' : 'Não']]),
       card({ class: 'card hover' }, cardTitle('hard-drive', 'Armazenamento'), disks.map(d => el('div', { class: 'small', style: { marginBottom: '6px' } }, el('b', {}, d.model), el('span', { class: 'muted' }, ` · ${fmtB(d.size)} · ${d.iface || ''}`))),
-        vols.map(v => el('div', { style: { marginTop: '10px' } }, el('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '13px' } }, el('b', {}, 'Unidade ' + v.id), el('span', { class: 'muted' }, `${fmtB(v.free)} livres de ${fmtB(v.size)}`)), el('div', { class: 'bar', style: { marginTop: '6px' } }, el('i', { style: { width: (100 * (1 - v.free / v.size)) + '%' } }))))),
+        vols.map(v => el('div', { style: { marginTop: '10px' } }, el('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '13px' } }, el('b', {}, 'Unidade ' + v.id), el('span', { class: 'muted' }, tf`${fmtB(v.free)} livres de ${fmtB(v.size)}`)), el('div', { class: 'bar', style: { marginTop: '6px' } }, el('i', { style: { width: (100 * (1 - v.free / v.size)) + '%' } }))))),
       sec('app-window', 'Sistema operacional', [['Windows', hw.os], ['Build', hw.build], ['Arquitetura', hw.arch]])));
+  paint(S.lastSample); startSampler();
+  S.cleanups.push(onEvt('sampler:data', paint));
 };
 
 // ───────────── Otimização completa ─────────────
@@ -590,7 +603,7 @@ PAGES.boost = async root => {
           el('div', { class: 'tile' }, el('div', { class: 'k' }, icon('trash-2', 14), 'Espaço liberado'), el('div', { class: 'v' }, fmtB(r.freed))),
           r.ram ? el('div', { class: 'tile' }, el('div', { class: 'k' }, icon('memory-stick', 14), 'RAM livre agora'), el('div', { class: 'v' }, fmtB(r.ram.after))) : null),
         bad.length ? el('div', { class: 'small', style: { color: 'var(--warn)', marginBottom: '8px' } }, bad.map(b => el('div', {}, `⚠ ${b.name}: ${b.error}`))) : null,
-        ok.length ? el('details', { class: 'more' }, el('summary', {}, icon('chevron-right', 14), `Ver os ${ok.length} ajustes aplicados`), el('div', { class: 'small muted', style: { marginTop: '6px', columns: '2 260px' } }, ok.map(o => el('div', {}, '✓ ' + o.name)))) : null,
+        ok.length ? el('details', { class: 'more' }, el('summary', {}, icon('chevron-right', 14), tf`Ver os ${ok.length} ajustes aplicados`), el('div', { class: 'small muted', style: { marginTop: '6px', columns: '2 260px' } }, ok.map(o => el('div', {}, '✓ ' + o.name)))) : null,
         r.needsReboot ? el('div', { class: 'banner info', style: { marginTop: '12px', marginBottom: 0 } }, icon('info'), 'Alguns ajustes só valem depois de reiniciar o computador.') : null,
         el('div', { style: { display: 'flex', gap: '10px', marginTop: '12px' } }, btn('Desfazer em Restauração', '', () => go('restauracao'), 'rotate-ccw'))));
       summarize(r.results);
@@ -616,7 +629,7 @@ PAGES.overlay = async root => {
   function paint() {
     const f = last.fps || {}; const v = (x, s = '') => (x === null || x === undefined ? '—' : x + s);
     const vals = { fps: v(f.fps), frametime: f.ms !== undefined ? f.ms + ' ms' : '—', low: v(f.low), cpu: v(last.cpu, '%'), cpuT: v(last.cpuT, '°C'), cpuMhz: v(last.mhz), gpu: v(last.gpu, '%'), gpuT: v(last.gpuT, '°C'), gpuW: v(last.gpuW, ' W'), vram: last.vram ? nf1.format(last.vram / 1073741824) + ' GB' : '—', ram: v(last.ram, '%') };
-    preview.replaceChildren(...M.filter(([k]) => cfg.metrics[k]).map(([k, l]) => el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '22px', fontSize: '12.5px', lineHeight: '1.7' } }, el('span', { style: { color: '#c58bff', fontWeight: 700 } }, l.toUpperCase().slice(0, 12)), el('b', {}, vals[k]))));
+    preview.replaceChildren(...M.filter(([k]) => cfg.metrics[k]).map(([k, l]) => el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '22px', fontSize: '12.5px', lineHeight: '1.7' } }, el('span', { style: { color: '#c58bff', fontWeight: 700 } }, tr(l).toUpperCase().slice(0, 18)), el('b', {}, vals[k]))));
     showSw.className = 'sw' + (cfg.enabled ? ' on' : '');
   }
   const keyIn = el('input', { class: 'input', readonly: true, value: cfg.key, style: { width: '160px', textAlign: 'center', cursor: 'pointer' }, 'data-tip': 'Clique e aperte a tecla' });
@@ -646,7 +659,7 @@ PAGES.overlay = async root => {
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Tamanho')), range(cfg.size, 70, 180, v => save({ size: v }))))),
     card({ style: { marginTop: '14px' } }, cardTitle('list-checks', 'O que mostrar'),
       el('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))' } },
-        ['Jogo', 'CPU', 'GPU', 'Memória'].map(g => el('div', {}, el('div', { class: 'small', style: { color: 'var(--accent)', fontWeight: 700, marginBottom: '6px', letterSpacing: '.1em' } }, g.toUpperCase()),
+        ['Jogo', 'CPU', 'GPU', 'Memória'].map(g => el('div', {}, el('div', { class: 'small', style: { color: 'var(--accent2)', fontWeight: 700, marginBottom: '6px' } }, g),
           M.filter(m => m[2] === g).map(([k, l]) => el('label', { style: { display: 'flex', gap: '9px', alignItems: 'center', padding: '5px 0', cursor: 'pointer' } },
             el('input', { type: 'checkbox', class: 'cb', checked: cfg.metrics[k], onchange: e => save({ metrics: { [k]: e.target.checked } }) }), l)))))));
   paint();
@@ -682,7 +695,7 @@ async function tweakPage(root, page, ic, title, sub, opts = {}) {
   recBtn.onclick = () => busy(recBtn, async () => {
     const ids = await api('tweaks:recommended', page);
     if (!ids.length) return toast('Os recomendados já estão ativos.');
-    if (!(await confirmBox('Aplicar recomendados', `${ids.length} ajuste(s) serão aplicados. Dá para desfazer cada um depois.`, 'Aplicar'))) return;
+    if (!(await confirmBox('Aplicar recomendados', tf`${ids.length} ajuste(s) serão aplicados. Dá para desfazer cada um depois.`, 'Aplicar'))) return;
     const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r);
     items = await api('tweaks:list', page); render();
   });
@@ -708,7 +721,7 @@ async function tweakPage(root, page, ic, title, sub, opts = {}) {
     const vis = items.filter(match);
     grid.replaceChildren(...vis.map(tcard));
     if (!vis.length) grid.append(empty('search', 'Nenhum ajuste neste filtro.'));
-    count.textContent = `${items.filter(t => t.on).length} de ${items.length} ativos`;
+    count.textContent = tf`${items.filter(t => t.on).length} de ${items.length} ativos`;
   }
   root.append(head(ic, title, sub, count, recBtn));
   if (opts.top) root.append(await opts.top());
@@ -731,7 +744,7 @@ async function inputCard(kind) {
     sliderRow('Velocidade do ponteiro', 'Sensibilidade do cursor no Windows (padrão 10). Para jogos, o ideal é 10 com a aceleração desligada.', 'mouseSpeed', 1, 20, v.mouseSpeed, x => String(x)),
     sliderRow('Linhas por rolagem', 'Quantas linhas a rodinha rola de cada vez (padrão 3).', 'wheelLines', 1, 20, v.wheelLines, x => x + ' linhas'),
     sliderRow('Tempo do duplo clique', 'Intervalo máximo entre os dois cliques (padrão 500 ms).', 'dblClick', 200, 900, v.dblClick, x => x + ' ms'));
-  const delayLbl = ['Curto', 'Médio', 'Longo', 'Muito longo'];
+  const delayLbl = ['Curto', 'Médio', 'Longo', 'Muito longo'].map(tr);
   return card({}, cardTitle('keyboard', 'Configurações do Windows'),
     sliderRow('Atraso de repetição', 'Quanto tempo segurar a tecla antes de ela começar a repetir.', 'kbDelay', 0, 3, v.kbDelay, x => delayLbl[x] || x),
     sliderRow('Velocidade de repetição', 'Quão rápido a tecla repete enquanto está pressionada (0 a 31).', 'kbSpeed', 0, 31, v.kbSpeed, x => String(x)),
@@ -770,7 +783,7 @@ PAGES.debloat = async root => {
     const sel = new Set(items.filter(t => !t.on && !t.unavailable && t.level !== 'optional').map(t => t.id));
     const count = el('span', { class: 'count' }); const list = el('div', { class: 'rows' });
     const render = () => {
-      count.textContent = `${items.filter(t => t.on).length} de ${items.length} aplicados`;
+      count.textContent = tf`${items.filter(t => t.on).length} de ${items.length} aplicados`;
       list.replaceChildren(el('div', { class: 'row th' }, el('span', { style: { width: '18px' } }), el('span', { style: { width: '120px' } }, 'Nível'), el('span', { class: 'grow' }, 'Ajuste'), el('span', { style: { width: '150px' } }, 'Estado'), el('span', { style: { width: '90px' } })),
         ...items.map(t => el('div', { class: 'row hl' },
           el('input', { type: 'checkbox', class: 'cb', checked: sel.has(t.id), disabled: t.on || t.unavailable, onchange: e => { e.target.checked ? sel.add(t.id) : sel.delete(t.id); } }),
@@ -781,7 +794,7 @@ PAGES.debloat = async root => {
     };
     async function reload() { items = (await api('tweaks:list', 'debloat')).sort((a, b) => ORDER[a.level] - ORDER[b.level]); for (const t of items) if (t.on) sel.delete(t.id); render(); }
     const applyBtn = btn('Aplicar selecionados', 'primary', null, 'check');
-    applyBtn.onclick = () => busy(applyBtn, async () => { if (!sel.size) return toast('Marque pelo menos um item.', 'warn'); if (!(await confirmBox('Aplicar selecionados', `${sel.size} item(ns) serão aplicados. Cada um pode ser desfeito depois.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', [...sel])); if (r) summarize(r); await reload(); });
+    applyBtn.onclick = () => busy(applyBtn, async () => { if (!sel.size) return toast('Marque pelo menos um item.', 'warn'); if (!(await confirmBox('Aplicar selecionados', tf`${sel.size} item(ns) serão aplicados. Cada um pode ser desfeito depois.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', [...sel])); if (r) summarize(r); await reload(); });
     body.replaceChildren(card({ style: { padding: 0 } },
       el('div', { style: { display: 'flex', gap: '10px', padding: '16px 20px', alignItems: 'center', flexWrap: 'wrap' } }, count,
         el('div', { class: 'small muted', style: { flex: 1, minWidth: '240px' } }, 'Telemetria, serviços, tarefas agendadas, sugestões e IA. Essencial é seguro em qualquer PC; Recomendado avisa em amarelo o que se perde; Opcional fica desmarcado.'),
@@ -799,12 +812,12 @@ PAGES.debloat = async root => {
     const rm = btn('Remover selecionados', 'danger', null, 'package-x');
     rm.onclick = async () => {
       if (!sel.size) return toast('Marque pelo menos um app.', 'warn');
-      if (!(await confirmBox('Remover apps', `${sel.size} app(s) serão desinstalados da sua conta. Para reinstalar depois, use a Microsoft Store (o AfinaPC não consegue desfazer esta ação).`, 'Remover', 'danger'))) return;
-      await busy(rm, async () => { const res = await safe(() => api('appx:remove', [...sel])); if (res) { const bad = res.filter(x => !x.ok); toast(`${res.length - bad.length} removido(s)` + (bad.length ? `, ${bad.length} com erro` : ''), bad.length ? 'warn' : ''); } });
+      if (!(await confirmBox('Remover apps', tf`${sel.size} app(s) serão desinstalados da sua conta. Para reinstalar depois, use a Microsoft Store (o AfinaPC não consegue desfazer esta ação).`, 'Remover', 'danger'))) return;
+      await busy(rm, async () => { const res = await safe(() => api('appx:remove', [...sel])); if (res) { const bad = res.filter(x => !x.ok); toast(tf`${res.length - bad.length} removido(s)` + (bad.length ? tf`, ${bad.length} com erro` : ''), bad.length ? 'warn' : ''); } });
       drawApps();
     };
     body.replaceChildren(el('div', { class: 'banner info' }, icon('info'), 'Só aparecem apps da Microsoft conhecidos que vêm instalados de fábrica. Os marcados são os mais seguros de remover.'),
-      card({ style: { padding: 0 } }, el('div', { style: { display: 'flex', gap: '10px', padding: '16px 20px', alignItems: 'center' } }, el('b', { style: { flex: 1 } }, `${r.items.length} app(s) encontrados`), rm), list));
+      card({ style: { padding: 0 } }, el('div', { style: { display: 'flex', gap: '10px', padding: '16px 20px', alignItems: 'center' } }, el('b', { style: { flex: 1 } }, tf`${r.items.length} app(s) encontrados`), rm), list));
     render();
   }
   const draw = () => (view === 'ajustes' ? drawAjustes() : drawApps());
@@ -845,7 +858,7 @@ PAGES.cores = async root => {
   root.append(head('palette', 'Cores da tela', 'Ajusta brilho, contraste, gama e temperatura da tela pela curva de cor do Windows. Vale enquanto o AfinaPC estiver aberto; os arquivos do jogo e o monitor não são tocados.',
     btn('Restaurar esta tela', '', async () => { await safe(() => api('color:reset', dev), 'Cores restauradas.'); s = { ...data.def }; drawSliders(); }, 'rotate-ccw'),
     btn('Restaurar todas', 'ghost', () => safe(() => api('color:resetAll'), 'Todas as telas restauradas.'), 'monitor-x')),
-    mons.length ? null : el('div', { class: 'banner' }, icon('triangle-alert'), 'Nenhum monitor encontrado (ou indisponível fora do Windows).'),
+    ...(mons.length ? [] : [el('div', { class: 'banner' }, icon('triangle-alert'), 'Nenhum monitor encontrado (ou indisponível fora do Windows).')]),
     card({ style: { marginBottom: '14px' } }, cardTitle('monitor', 'Monitor', monSel || el('span', { class: 'small dim' }, (mons[0] || {}).name || '')),
       el('p', { class: 'small muted' }, 'Escolha uma predefinição ou ajuste no detalhe. A mudança aparece na hora em toda a tela.'),
       el('div', { class: 'preset-grid' }, PRESETS.map(([name, pic, pv]) => btn(name, 'sm', async () => { s = { ...pv }; drawSliders(); await apply(); }, pic))),
@@ -862,7 +875,7 @@ PAGES.clipes = async root => {
   const body = el('div');
   const listBox = el('div', { class: 'rows' });
   const log = logBox('clips');
-  async function refreshList() { const l = await api('clips:list').catch(() => []); listBox.replaceChildren(...(l.length ? l.map(c => el('div', { class: 'row hl' }, icon('video', 18), el('div', { class: 'grow' }, el('b', {}, c.name), el('div', { class: 'sub' }, fmtB(c.size) + ' · ' + fmtDate(c.at))), btn('Abrir', 'sm', () => api('clips:open'), 'external-link'), el('button', { class: 'icon-btn', 'data-tip': 'Excluir', onclick: async () => { if (await confirmBox('Excluir clipe', `Excluir "${c.name}"? Não dá para desfazer.`, 'Excluir', 'danger')) { await api('clips:delete', c.name); refreshList(); } } }, icon('trash-2', 16)))) : [empty('video', 'Nenhum clipe salvo ainda.')])); }
+  async function refreshList() { const l = await api('clips:list').catch(() => []); listBox.replaceChildren(...(l.length ? l.map(c => el('div', { class: 'row hl' }, icon('video', 18), el('div', { class: 'grow' }, el('b', {}, c.name), el('div', { class: 'sub' }, fmtB(c.size) + ' · ' + fmtDate(c.at))), btn('Abrir', 'sm', () => api('clips:open'), 'external-link'), el('button', { class: 'icon-btn', 'data-tip': 'Excluir', onclick: async () => { if (await confirmBox('Excluir clipe', tf`Excluir "${c.name}"? Não dá para desfazer.`, 'Excluir', 'danger')) { await api('clips:delete', c.name); refreshList(); } } }, icon('trash-2', 16)))) : [empty('video', 'Nenhum clipe salvo ainda.')])); }
   const saveCfg = async () => api('cfg:set', { clips: cfg });
   function render() {
     body.replaceChildren();
@@ -885,7 +898,7 @@ PAGES.clipes = async root => {
     const row = (t, d, c) => el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, t), d ? el('div', { class: 'small muted' }, d) : null), c);
     body.append(
       card({ style: { marginBottom: '14px' } }, cardTitle('video', 'Gravação contínua', el('span', { class: 'tag ' + (running ? 'ok' : '') }, running ? 'Ligada' : 'Desligada')),
-        el('p', { class: 'small muted' }, `Grava a tela toda num buffer rotativo. Quando algo legal acontecer, aperte ${cfg.key} ou "Salvar clipe agora" para guardar os últimos ${cfg.seconds} segundos. Sem áudio por enquanto.`),
+        el('p', { class: 'small muted' }, tf`Grava a tela toda num buffer rotativo. Quando algo legal acontecer, aperte ${cfg.key} ou "Salvar clipe agora" para guardar os últimos ${cfg.seconds} segundos. Sem áudio por enquanto.`),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Gravar em segundo plano'), el('div', { class: 'small muted' }, 'Consome CPU enquanto ligada. Ligue só quando for jogar.')), toggle),
         running ? el('div', { style: { marginTop: '10px' } }, saveNow) : null),
       card({ style: { marginBottom: '14px' } }, cardTitle('sliders-horizontal', 'Ajustes'),
@@ -907,7 +920,7 @@ PAGES.perfis = async root => {
   const log = logBox('boost');
   async function apply(p, b) {
     const txt = p.id === 'default' ? 'Isso desfaz todos os ajustes que o AfinaPC aplicou, voltando os valores originais.' : p.id === 'economia' ? 'Desfaz os ajustes que gastam mais energia e ativa o plano Equilibrado do Windows.' : 'Os ajustes do perfil serão aplicados agora. Dá para desfazer em Restauração.';
-    if (!(await confirmBox(`Aplicar "${p.name}"?`, txt, p.revert ? 'Confirmar' : 'Aplicar', p.danger ? 'danger' : 'primary'))) return;
+    if (!(await confirmBox(tf`Aplicar "${p.name}"?`, txt, p.revert ? 'Confirmar' : 'Aplicar', p.danger ? 'danger' : 'primary'))) return;
     log.clear();
     await busy(b, async () => { const r = await safe(() => api('profiles:apply', p.id || p.name)); if (r) summarize(r.results); });
     go('perfis');
@@ -915,17 +928,17 @@ PAGES.perfis = async root => {
   const builtin = data.builtin.map(p => {
     const b = btn(p.id === 'default' ? 'Restaurar padrão' : 'Aplicar perfil', p.danger ? 'danger' : 'primary', null, p.revert ? 'rotate-ccw' : 'check'); b.style.width = '100%';
     b.onclick = () => apply(p, b);
-    return card({ class: 'card hover tcard' }, el('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, el('div', { class: 'sico', style: { width: '42px', height: '42px', borderRadius: '12px', display: 'grid', placeItems: 'center', color: p.danger ? 'var(--bad)' : 'var(--accent)', background: `color-mix(in srgb, ${p.danger ? 'var(--bad)' : 'var(--accent)'} 13%, var(--panel2))` } }, icon(p.icon, 21)), el('h4', { style: { fontSize: '16px' } }, p.name)),
+    return card({ class: 'card hover tcard' }, el('div', { style: { display: 'flex', alignItems: 'center', gap: '12px' } }, el('div', { class: 'sico', style: { width: '42px', height: '42px', borderRadius: '12px', display: 'grid', placeItems: 'center', color: p.danger ? 'var(--bad)' : 'var(--accent2)', background: `color-mix(in srgb, ${p.danger ? 'var(--bad)' : 'var(--accent)'} 13%, var(--panel2))` } }, icon(p.icon, 21)), el('h4', { style: { fontSize: '16px' } }, p.name)),
       el('ul', { class: 'desc', style: { margin: '2px 0', paddingLeft: '18px' } }, p.bullets.map(x => el('li', {}, x))),
-      el('div', { class: 'small dim' }, p.revert ? `${p.count} ajuste(s) a desfazer` : `${p.count} ajustes neste perfil`), b);
+      el('div', { class: 'small dim' }, p.revert ? tf`${p.count} ajuste(s) a desfazer` : tf`${p.count} ajustes neste perfil`), b);
   });
   const custom = el('div', { class: 'rows' });
   function renderCustom(list) {
     custom.replaceChildren(...(list.length ? list.map(p => {
       const ab = btn('Aplicar', 'sm primary', null, 'check'); ab.onclick = () => apply({ name: p.name }, ab);
-      return el('div', { class: 'row hl' }, icon('layout-grid', 18), el('div', { class: 'grow' }, el('b', {}, p.name), el('div', { class: 'sub' }, `${p.ids.length} ajuste(s)`)), ab,
+      return el('div', { class: 'row hl' }, icon('layout-grid', 18), el('div', { class: 'grow' }, el('b', {}, p.name), el('div', { class: 'sub' }, tf`${p.ids.length} ajuste(s)`)), ab,
         btn('Exportar', 'sm', () => safe(() => api('profiles:export', p.name)), 'upload'),
-        el('button', { class: 'icon-btn', 'data-tip': 'Excluir', onclick: async () => { if (await confirmBox('Excluir perfil', `Excluir "${p.name}"?`, 'Excluir', 'danger')) renderCustom(await api('profiles:delete', p.name)); } }, icon('trash-2', 16)));
+        el('button', { class: 'icon-btn', 'data-tip': 'Excluir', onclick: async () => { if (await confirmBox('Excluir perfil', tf`Excluir "${p.name}"?`, 'Excluir', 'danger')) renderCustom(await api('profiles:delete', p.name)); } }, icon('trash-2', 16)));
     }) : [empty('layout-grid', 'Nenhum perfil salvo ainda.')]));
   }
   async function createCustom() {
@@ -1010,7 +1023,7 @@ PAGES.apps = async root => {
   const match = a => !(q && !a.name.toLowerCase().includes(q) && !a.id.toLowerCase().includes(q)) && (tab === 'Todos' || (tab === 'Instalados' ? installed.has(a.id) : tab === 'Selecionados' ? sel.has(a.id) : tab === 'Código aberto' ? a.oss : a.cat === tab));
   const ST = { queue: ['q', 'clock', 'Na fila'], run: ['run', 'loader-circle', 'Instalando…'], done: ['ok', 'circle-check', 'Concluído'], fail: ['bad', 'circle-x', 'Falhou'] };
   function render() {
-    selCount.textContent = `${sel.size} selecionado(s)`;
+    selCount.textContent = tf`${sel.size} selecionado(s)`;
     chips.replaceChildren(...['Todos', 'Instalados', 'Selecionados', 'Código aberto', ...cats].map(c => el('button', { class: 'chip' + (tab === c ? ' on' : ''), onclick: () => { tab = c; render(); } }, c)));
     body.replaceChildren();
     for (const c of cats) {
@@ -1028,7 +1041,7 @@ PAGES.apps = async root => {
   S.cleanups.push(onEvt('job:step', m => { if (m.job === 'apps' && m.id) { status[m.id] = m.state; render(); } }));
   async function act(action, b) {
     if (action !== 'upgradeAll' && !sel.size) return toast('Selecione pelo menos um app.', 'warn');
-    if (action === 'uninstall' && !(await confirmBox('Desinstalar', `Desinstalar ${sel.size} app(s)?`, 'Desinstalar', 'danger'))) return;
+    if (action === 'uninstall' && !(await confirmBox('Desinstalar', tf`Desinstalar ${sel.size} app(s)?`, 'Desinstalar', 'danger'))) return;
     if (action === 'upgradeAll' && !(await confirmBox('Atualizar todos', 'O winget vai atualizar todos os programas do PC que tiverem versão nova. Pode demorar.', 'Atualizar'))) return;
     log.clear();
     await busy(b, () => safe(() => api('apps:act', action, [...sel])));
@@ -1037,7 +1050,7 @@ PAGES.apps = async root => {
   async function refreshInstalled() {
     const r = await api('apps:installed').catch(() => ({ ok: false, ids: [] }));
     installed = new Set(r.ids);
-    info.replaceChildren(icon(r.ok ? 'circle-check' : 'circle-alert', 14), r.ok ? `${installed.size} app(s) da lista já instalados.` : 'Não consegui consultar o winget. Ele vem com o "Instalador de Aplicativo" da Microsoft Store.');
+    info.replaceChildren(icon(r.ok ? 'circle-check' : 'circle-alert', 14), r.ok ? tf`${installed.size} app(s) da lista já instalados.` : 'Não consegui consultar o winget. Ele vem com o "Instalador de Aplicativo" da Microsoft Store.');
     render();
   }
   const bi = btn('Instalar/atualizar', 'primary', null, 'download'); bi.onclick = () => act('install', bi);
@@ -1056,21 +1069,21 @@ PAGES.limpeza = async root => {
   function render() {
     if (!data) return;
     const used = data.total ? 100 * (1 - data.free / data.total) : 0;
-    ringBox.replaceChildren(ring(used, data.total ? fmtB(data.free) : '—', 'LIVRE', 160), el('div', { class: 'small muted', style: { marginTop: '10px' } }, data.total ? `Disco do sistema: ${fmtB(data.total - data.free)} usados de ${fmtB(data.total)}` : ''));
+    ringBox.replaceChildren(ring(used, data.total ? fmtB(data.free) : '—', 'LIVRE', 160), el('div', { class: 'small muted', style: { marginTop: '10px' } }, data.total ? tf`Disco do sistema: ${fmtB(data.total - data.free)} usados de ${fmtB(data.total)}` : ''));
     const max = Math.max(1, ...data.items.map(i => i.bytes));
     const tot = data.items.reduce((a, i) => a + i.bytes, 0), selB = data.items.filter(i => sel.has(i.id)).reduce((a, i) => a + i.bytes, 0);
-    bars.replaceChildren(el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '10px', gap: '10px', flexWrap: 'wrap' } }, el('b', { style: { fontSize: '15px' } }, 'Espaço recuperável'), el('span', { class: 'count' }, `${fmtB(tot)} no total · ${fmtB(selB)} selecionados`)),
+    bars.replaceChildren(el('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '10px', gap: '10px', flexWrap: 'wrap' } }, el('b', { style: { fontSize: '15px' } }, 'Espaço recuperável'), el('span', { class: 'count' }, tf`${fmtB(tot)} no total · ${fmtB(selB)} selecionados`)),
       ...data.items.map(i => el('div', { style: { display: 'grid', gridTemplateColumns: '220px 1fr 80px', gap: '10px', alignItems: 'center', fontSize: '12.5px', padding: '3px 0' } }, el('span', { class: 'muted' }, i.name), el('div', { class: 'bar', style: { height: '6px' } }, el('i', { style: { width: (100 * i.bytes / max) + '%' } })), el('span', { style: { textAlign: 'right' } }, fmtB(i.bytes)))),
       el('div', { class: 'small dim', style: { marginTop: '10px' } }, data.last ? 'Última limpeza: ' + fmtDate(data.last) : 'Nenhuma limpeza feita pelo AfinaPC ainda.'));
     list.replaceChildren(...data.items.map(i => el('label', { class: 'row hl', style: { cursor: 'pointer' } }, el('input', { type: 'checkbox', class: 'cb', checked: sel.has(i.id), onchange: e => { e.target.checked ? sel.add(i.id) : sel.delete(i.id); render(); } }), el('div', { class: 'grow' }, el('b', {}, i.name), el('div', { class: 'sub' }, i.desc)), el('b', {}, fmtB(i.bytes)))));
   }
   async function scan() { data = await api('clean:scan'); render(); }
-  async function hist() { const h = await api('clean:history').catch(() => []); histBox.replaceChildren(...(h.length ? h.slice(0, 8).map(x => el('div', { class: 'row hl' }, icon('trash-2', 16), el('div', { class: 'grow' }, el('b', {}, fmtB(x.freed) + ' liberados'), el('div', { class: 'sub' }, fmtDate(x.at))), el('span', { class: 'small dim' }, `${x.report.length} categoria(s)`))) : [empty('history', 'Nenhuma limpeza registrada.')])); }
+  async function hist() { const h = await api('clean:history').catch(() => []); histBox.replaceChildren(...(h.length ? h.slice(0, 8).map(x => el('div', { class: 'row hl' }, icon('trash-2', 16), el('div', { class: 'grow' }, el('b', {}, fmtB(x.freed) + ' liberados'), el('div', { class: 'sub' }, fmtDate(x.at))), el('span', { class: 'small dim' }, tf`${x.report.length} categoria(s)`))) : [empty('history', 'Nenhuma limpeza registrada.')])); }
   const scanBtn = btn('Analisar arquivos', '', null, 'scan-line'); scanBtn.onclick = () => busy(scanBtn, scan);
   const cleanBtn = btn('Limpar selecionados', 'primary', null, 'sparkles');
   cleanBtn.onclick = async () => {
     if (!sel.size) return toast('Marque pelo menos uma categoria.', 'warn');
-    if (!(await confirmBox('Limpar arquivos', `Apagar os arquivos de ${sel.size} categoria(s)? Isso não pode ser desfeito (os arquivos não vão para a Lixeira).`, 'Limpar'))) return;
+    if (!(await confirmBox('Limpar arquivos', tf`Apagar os arquivos de ${sel.size} categoria(s)? Isso não pode ser desfeito (os arquivos não vão para a Lixeira).`, 'Limpar'))) return;
     await busy(cleanBtn, async () => {
       const r = await safe(() => api('clean:run', [...sel])); if (!r) return;
       toast('Liberado: ' + fmtB(r.freed));
@@ -1095,12 +1108,12 @@ PAGES.inicializacao = async root => {
   const count = el('span', { class: 'count' }); const list = el('div', { class: 'rows' }); const histBox = el('div', { class: 'rows' });
   const drawHist = h => histBox.replaceChildren(...(h.length ? h.slice(0, 15).map(x => el('div', { class: 'row' }, icon(x.enabled ? 'power' : 'circle-x', 15), el('span', { class: 'grow' }, el('b', {}, x.name), el('span', { class: 'muted' }, x.enabled ? ' foi ativado' : ' foi desativado')), el('span', { class: 'small dim' }, fmtDate(x.at)))) : [empty('history', 'Nenhuma mudança feita pelo AfinaPC ainda.')]));
   function render() {
-    count.textContent = `${items.filter(i => i.enabled).length} ativos · ${items.filter(i => !i.enabled).length} desativados`;
+    count.textContent = tf`${items.filter(i => i.enabled).length} ativos · ${items.filter(i => !i.enabled).length} desativados`;
     list.replaceChildren(...(items.length ? items.map(i => el('div', { class: 'row hl' },
       el('span', { class: 'logo', style: { background: hashColor(i.name), width: '32px', height: '32px', fontSize: '12px' } }, initials(i.name)),
       el('div', { class: 'grow' }, el('b', {}, i.name), el('div', { class: 'sub mono' }, i.cmd)),
       el('span', { class: 'tag' }, LOC[i.loc] || i.loc),
-      sw(i.enabled, async b => { b.disabled = true; const ok = await safe(() => api('startup:toggle', i.loc, i.name, !i.enabled)); if (ok) { i.enabled = !i.enabled; toast(`${i.name} ${i.enabled ? 'ativado' : 'desativado'} na inicialização.`); drawHist(await api('startup:history').catch(() => [])); } render(); }))) : [empty('power', 'Nenhum programa na inicialização (ou disponível só no Windows).')]));
+      sw(i.enabled, async b => { b.disabled = true; const ok = await safe(() => api('startup:toggle', i.loc, i.name, !i.enabled)); if (ok) { i.enabled = !i.enabled; toast(tf`${i.name} ${tr(i.enabled ? 'ativado' : 'desativado')} na inicialização.`); drawHist(await api('startup:history').catch(() => [])); } render(); }))) : [empty('power', 'Nenhum programa na inicialização (ou disponível só no Windows).')]));
   }
   root.append(head('power', 'Inicialização', 'Programas que abrem junto com o Windows. Desativar não desinstala nada e dá para religar quando quiser.', count, btn('Atualizar', '', () => go('inicializacao'), 'refresh-cw')),
     card({ style: { padding: 0 } }, list),
@@ -1165,7 +1178,7 @@ function motionTest(o) {
     for (let l = 0; l < 3; l++) { const y = 70 + l * laneH; ctx.fillStyle = st.bg === 'branco' ? '#222' : '#ddd'; ctx.font = '600 14px Inter, Segoe UI'; ctx.fillText(labels[l], 20, y - 8); const gap = (w + 160) / st.count; for (let k = 0; k < st.count; k++) drawObj(((st.lanes[l] + k * gap) % (w + 160)) - 150, y); }
     const fps = med ? 1 / med : 0; const avg = dts.length ? dts.length / dts.reduce((a, b) => a + b, 0) : 0;
     ctx.fillStyle = st.bg === 'branco' ? '#000' : '#fff'; ctx.font = '600 15px Consolas, monospace';
-    [`Quadros/s: ${avg.toFixed(1)}   Taxa estimada: ${Math.round(fps)} Hz`, `Velocidade: ${st.speed} px/s   Pixels por quadro: ${(st.speed / (fps || 60)).toFixed(1)}`, `Quadros perdidos: ${dropped}`, 'Esc sai · ↑/↓ velocidade · B fundo · O objeto · N quantidade'].forEach((s, i) => ctx.fillText(s, 20, h - 90 + i * 20));
+    [tf`Quadros/s: ${avg.toFixed(1)}   Taxa estimada: ${Math.round(fps)} Hz`, tf`Velocidade: ${st.speed} px/s   Pixels por quadro: ${(st.speed / (fps || 60)).toFixed(1)}`, tf`Quadros perdidos: ${dropped}`, 'Esc sai · ↑/↓ velocidade · B fundo · O objeto · N quantidade'].forEach((s, i) => ctx.fillText(s, 20, h - 90 + i * 20));
   }
   function key(e) {
     if (e.key === 'Escape') return end();
@@ -1286,7 +1299,7 @@ PAGES.pacotes = async root => {
     c.fillStyle = col('--warn'); c.fillText('limite aceitável 200 ms', L + 4, y200 - 4);
     const bw = Math.max(1, (W - L) / Math.max(1, pk.length));
     pk.forEach((p, i) => { const lost = p.ms < 0; const v = lost ? max : p.ms; c.fillStyle = lost ? col('--bad') : p.ms > 200 ? col('--warn') : col('--accent'); const hh = Math.max(2, ch * v / max); c.fillRect(L + i * bw, 8 + ch - hh, Math.max(1, bw - 1), hh); });
-    c.fillStyle = col('--dim'); c.fillText('pacotes ao longo do teste · rosa = ok · amarelo = atrasado · vermelho = perdido', L, H - 4);
+    c.fillStyle = col('--dim'); c.fillText(tr('pacotes ao longo do teste · cor do tema = ok · laranja = atrasado · vermelho = perdido'), L, H - 4);
   }
   const startBtn = btn('Iniciar teste', 'primary', null, 'play');
   startBtn.onclick = () => busy(startBtn, async () => {
@@ -1333,11 +1346,11 @@ PAGES.placas = async root => {
   const verdict = el('div'), bars = el('div');
   function render() {
     const ratio = A.score / B.score; const pct = Math.round((ratio - 1) * 100); const top = list[0].score;
-    const txt = Math.abs(pct) < 2 ? `A ${A.name} é tão rápida quanto a ${B.name}.` : pct > 0 ? `A ${A.name} é cerca de ${pct}% mais rápida que a ${B.name}.` : `A ${A.name} é cerca de ${Math.round((1 / ratio - 1) * 100)}% mais lenta que a ${B.name}.`;
+    const txt = Math.abs(pct) < 2 ? tf`A ${A.name} é tão rápida quanto a ${B.name}.` : pct > 0 ? tf`A ${A.name} é cerca de ${pct}% mais rápida que a ${B.name}.` : tf`A ${A.name} é cerca de ${Math.round((1 / ratio - 1) * 100)}% mais lenta que a ${B.name}.`;
     verdict.replaceChildren(cardTitle('scale', txt),
       el('div', { class: 'cmpbar a' }, el('span', { class: 'nm' }, A.name), el('span', { class: 'tr' }, el('i', { style: { width: '100%' } })), el('span', { class: 'pc' }, '100%')),
       el('div', { class: 'cmpbar b' }, el('span', { class: 'nm' }, B.name), el('span', { class: 'tr' }, el('i', { style: { width: Math.min(100, 100 * B.score / A.score) + '%' } })), el('span', { class: 'pc' }, Math.round(100 * B.score / A.score) + '%')),
-      el('p', { class: 'small dim' }, `Porcentagens em relação à placa A. Na lista: A vale ${Math.round(100 * A.score / top)}% e B ${Math.round(100 * B.score / top)}% da ${list[0].name}.`));
+      el('p', { class: 'small dim' }, tf`Porcentagens em relação à placa A. Na lista: A vale ${Math.round(100 * A.score / top)}% e B ${Math.round(100 * B.score / top)}% da ${list[0].name}.`));
     bars.replaceChildren(...list.map(g => el('div', { class: 'cmpbar' + (g === A ? ' a' : g === B ? ' b' : '') }, el('span', { class: 'nm' }, g.name), el('span', { class: 'tr' }, el('i', { style: { width: (100 * g.score / top) + '%' } })), el('span', { class: 'pc' }, Math.round(100 * g.score / A.score) + '%'))));
   }
   const pick = (inp, setter) => inp.addEventListener('change', () => { const g = list.find(x => x.name.toLowerCase() === inp.value.toLowerCase()); if (g) { setter(g); render(); } else toast('Placa não encontrada na lista.', 'warn'); });
@@ -1355,15 +1368,15 @@ PAGES.defia = async root => {
   const [st, ai] = await Promise.all([api('def:status').catch(() => null), api('tweaks:list', 'ai')]);
   const onCount = ai.filter(t => t.on).length;
   const allBtn = btn('Remover toda a IA', 'primary', null, 'bot-off');
-  allBtn.onclick = () => busy(allBtn, async () => { const ids = ai.filter(t => !t.on && !t.unavailable && t.id !== 'ai_apps').map(t => t.id); if (!ids.length) return toast('Os bloqueios de IA já estão ativos.'); if (!(await confirmBox('Remover a IA do Windows', `${ids.length} bloqueio(s) serão aplicados por política. Dá para desfazer em Restauração.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r); go('defia'); });
+  allBtn.onclick = () => busy(allBtn, async () => { const ids = ai.filter(t => !t.on && !t.unavailable && t.id !== 'ai_apps').map(t => t.id); if (!ids.length) return toast('Os bloqueios de IA já estão ativos.'); if (!(await confirmBox('Remover a IA do Windows', tf`${ids.length} bloqueio(s) serão aplicados por política. Dá para desfazer em Restauração.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r); go('defia'); });
   const defCard = st ? card({ style: { marginBottom: '14px' } }, cardTitle('shield-check', 'Liberar o AfinaPC no antivírus', el('span', { class: 'tag ' + (st.excluded ? 'ok' : '') }, st.excluded ? 'Liberado' : 'Não liberado')),
     el('p', { class: 'small muted' }, 'Alguns antivírus bloqueiam mudanças de registro e serviços feitas por otimizadores. Esta opção adiciona só a pasta do AfinaPC às exclusões do Microsoft Defender; o app nunca desliga nem contorna a proteção.'),
-    st.av.length ? el('p', { class: 'small' }, 'Antivírus registrado(s): ' + st.av.join(', ')) : null, el('p', { class: 'small dim mono' }, 'Pasta: ' + st.dir),
+    st.av.length ? el('p', { class: 'small' }, tf`Antivírus registrado(s): ${st.av.join(', ')}`) : null, el('p', { class: 'small dim mono' }, tf`Pasta: ${st.dir}`),
     el('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
       btn(st.excluded ? 'Remover a liberação' : 'Liberar no Defender', st.excluded ? '' : 'primary', async e => { if (!st.excluded && !(await confirmBox('Liberar no Defender', 'A pasta do AfinaPC deixará de ser verificada pelo Microsoft Defender. Continuar?', 'Liberar'))) return; await busy(e.currentTarget, () => safe(() => api('def:allow', !st.excluded), st.excluded ? 'Liberação removida.' : 'Pasta liberada no Defender.')); go('defia'); }, 'shield'),
       btn('Copiar caminho do app', '', () => safe(() => api('shell:copy', st.exe), 'Caminho copiado.'), 'copy'), btn('Abrir pasta do app', '', () => api('shell:openApp'), 'folder-open'))) : el('div', { class: 'banner' }, icon('triangle-alert'), 'Não foi possível consultar o Defender.');
   root.append(head('shield-check', 'Defender e IA', 'Libere o AfinaPC no antivírus e desligue os recursos de IA do Windows.'), defCard,
-    card({ style: { marginBottom: '14px' } }, cardTitle('bot-off', 'Remover a IA do Windows', el('span', { class: 'count' }, `${onCount} de ${ai.length} ativos`)),
+    card({ style: { marginBottom: '14px' } }, cardTitle('bot-off', 'Remover a IA do Windows', el('span', { class: 'count' }, tf`${onCount} de ${ai.length} ativos`)),
       el('p', { class: 'small muted' }, 'Desliga por política o Copilot, o Recall, o Clique para Fazer e a IA do Paint, do Bloco de Notas, do Edge e da pesquisa. Tudo fica no histórico e pode ser desfeito em Restauração. A desinstalação dos apps do Copilot fica à parte (não tem desfazer).'),
       el('div', { style: { display: 'flex', gap: '10px' } }, allBtn, btn('Ver na página Windows', '', () => go('windows'), 'app-window'))),
     card({ style: { padding: 0 } }, ai.map(t => el('div', { class: 'row hl' }, el('span', { class: 'dot ' + (t.on ? '' : t.unavailable ? 'off' : 'warn') }), el('div', { class: 'grow' }, el('b', {}, t.name), el('div', { class: 'sub' }, t.desc)), el('span', { class: 'small dim' }, stateText(t)),
@@ -1383,12 +1396,12 @@ PAGES.checkup = async root => {
   };
   const yn = (v, a, b) => v === null || v === undefined ? 'Não disponível' : v ? a : b;
   const VAL = {
-    disk: v => v || '—', temp: v => fmtB(v), recycle: v => v ? `${fmtB(v.bytes)} em ${v.count} item(ns)` : '—', windowsold: v => v ? 'Existe' : 'Não existe', reboot: v => v ? 'Sim' : 'Não',
+    disk: v => v || '—', temp: v => fmtB(v), recycle: v => v ? tf`${fmtB(v.bytes)} em ${v.count} item(ns)` : '—', windowsold: v => v ? 'Existe' : 'Não existe', reboot: v => v ? 'Sim' : 'Não',
     ram: v => v ? `${v.pct}% (${fmtB(v.used)} de ${fmtB(v.total)})` : '—', uptime: v => nf1.format(v) + ' dias', restore: v => v ? `Há ${v.days} dia(s) · ${v.desc}` : 'Nenhum', av: v => v || 'Nenhum encontrado',
     firewall: v => yn(v, 'Ativado em todos os perfis', 'Desligado em algum perfil'), uac: v => yn(v, 'Ativado', 'Desativado'), secureboot: v => yn(v, 'Ativado', 'Desativado'),
     tpm: v => v ? `${v.present ? 'Presente' : 'Ausente'}${v.ready ? ' e pronto' : ''}${v.man ? ' · ' + v.man : ''}` : 'Não disponível', activation: v => yn(v, 'Ativado', 'Não ativado'),
-    internet: v => v === null ? 'Sem conexão' : `Conectado (${v} ms)`, startup: v => `${v} programa(s)`, diskhealth: v => v ? `${v.healthy} de ${v.total} saudável(is)` : '—', devices: v => v ? `${v}` : 'Nenhum',
-    shutdowns: v => `${v} em 30 dias`, crashes: v => v ? `${v} em 7 dias` : 'Nenhuma em 7 dias', battery: v => v === null ? 'Sem bateria' : `${v}%`,
+    internet: v => v === null ? 'Sem conexão' : tf`Conectado (${v} ms)`, startup: v => tf`${v} programa(s)`, diskhealth: v => v ? tf`${v.healthy} de ${v.total} saudável(is)` : '—', devices: v => v ? `${v}` : 'Nenhum',
+    shutdowns: v => tf`${v} em 30 dias`, crashes: v => v ? tf`${v} em 7 dias` : 'Nenhuma em 7 dias', battery: v => v === null ? 'Sem bateria' : `${v}%`,
   };
   const box = card({ style: { padding: 0 } }, empty('heart-pulse', 'Clique em Executar check-up. Leva de 20 a 60 segundos e nada é alterado.'));
   const sumBox = el('div');
@@ -1419,8 +1432,8 @@ PAGES.restauracao = async root => {
   const all = btn('Reverter tudo', 'danger', null, 'rotate-ccw');
   all.onclick = async () => { if (!(await confirmBox('Reverter tudo', 'Desfazer todos os ajustes aplicados pelo AfinaPC, voltando os valores originais?', 'Reverter tudo', 'danger'))) return; await busy(all, () => safe(() => api('tweaks:revertAll'), 'Tudo revertido.')); render(await api('tweaks:history')); };
   root.append(head('history', 'Restauração', 'Tudo o que o AfinaPC aplicou pode ser desfeito aqui, voltando os valores que estavam antes.'),
-    card({ style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } }, el('div', { class: 'stat', style: { flex: 1 } }, el('div', { class: 'sico' }, icon('shield-check', 22)), el('div', { class: 'body' }, el('b', {}, 'Ponto de restauração do Windows'), el('div', { class: 'muted' }, info.last ? `Último ponto: ${fmtDate(info.last.at)} — ${info.last.desc}` : 'Nenhum ponto encontrado (ou a Proteção do Sistema está desligada).'), el('div', { class: 'small dim' }, 'O Windows cria no máximo um ponto a cada 24 horas por padrão.'))), mk),
-    sectionTitle(`Otimizações aplicadas (${info.history.length})`, all),
+    card({ style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } }, el('div', { class: 'stat', style: { flex: 1 } }, el('div', { class: 'sico' }, icon('shield-check', 22)), el('div', { class: 'body' }, el('b', {}, 'Ponto de restauração do Windows'), el('div', { class: 'muted' }, info.last ? tf`Último ponto: ${fmtDate(info.last.at)} — ${info.last.desc}` : 'Nenhum ponto encontrado (ou a Proteção do Sistema está desligada).'), el('div', { class: 'small dim' }, 'O Windows cria no máximo um ponto a cada 24 horas por padrão.'))), mk),
+    sectionTitle(tf`Otimizações aplicadas (${info.history.length})`, all),
     card({ style: { padding: 0 } }, list));
   render(info.history);
 };
@@ -1451,7 +1464,7 @@ PAGES.config = async root => {
       card({}, cardTitle('folder-open', 'Dados do aplicativo'),
         row('Histórico, perfis e configurações', S.info ? S.info.dataDir : '', btn('Abrir pasta', '', () => api('shell:openData'), 'folder-open')))),
     card({ style: { marginTop: '14px' } }, cardTitle('info', 'Sobre'),
-      el('p', {}, `AfinaPC ${S.info ? S.info.version : ''} — gratuito e de código aberto (licença MIT).`),
+      el('p', {}, tf`AfinaPC ${S.info ? S.info.version : ''} — gratuito e de código aberto (licença MIT).`),
       el('p', { class: 'small muted' }, 'Sem conta, sem assinatura, sem anúncios e sem telemetria. O app só acessa a internet no Teste de velocidade (Cloudflare) e quando você instala apps pelo winget. Ícones: Lucide (ISC). Fonte: Inter (OFL).')));
 };
 

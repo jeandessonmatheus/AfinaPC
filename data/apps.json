@@ -404,55 +404,55 @@
  {
   "id": "CPUID.CPU-Z",
   "name": "CPU-Z",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": false
  },
  {
   "id": "CPUID.HWMonitor",
   "name": "HWMonitor",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": false
  },
  {
   "id": "TechPowerUp.GPU-Z",
   "name": "GPU-Z",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": false
  },
  {
   "id": "REALiX.HWiNFO",
   "name": "HWiNFO",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": false
  },
  {
   "id": "CrystalDewWorld.CrystalDiskInfo",
   "name": "CrystalDiskInfo",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": true
  },
  {
   "id": "CrystalDewWorld.CrystalDiskMark",
   "name": "CrystalDiskMark",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": true
  },
  {
   "id": "Guru3D.Afterburner",
   "name": "MSI Afterburner",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": false
  },
  {
   "id": "Guru3D.RTSS",
   "name": "RivaTuner (RTSS)",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": false
  },
  {
   "id": "Wagnardsoft.DisplayDriverUninstaller",
   "name": "Display Driver Uninstaller",
-  "cat": "Ferramentas Pro",
+  "cat": "Ferramentas avançadas",
   "oss": false
  },
  {
