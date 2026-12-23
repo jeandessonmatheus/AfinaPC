@@ -831,7 +831,7 @@ Object.assign(window.AFINA_I18N.en, {
   'Testa cada roteador entre você e o destino. Perda que aparece num salto e continua até o fim é real; perda só num salto do meio é o roteador ignorando ping, o que é normal.': 'Tests each router between you and the destination. Loss that appears at a hop and continues to the end is real; loss at a single middle hop is the router ignoring ping, which is normal.',
   'Tudo fica registrado em Restauração, com botão Desfazer.': 'Everything is logged in Restore, with an Undo button.',
   'Use para calibrar: todas as faixas de cinza devem ser distintas e o branco não pode “estourar”.': 'Use it to calibrate: every gray band must be distinct and white must not "blow out".',
-  'Valores aproximados de desempenho em jogos (média de referência). A placa A vale 100%. O arquivo data/gpus.json pode ser editado para corrigir ou acrescentar placas.': 'Approximate gaming performance values (reference average). Card A is 100%. The data/gpus.json file can be edited to correct or add cards.',
+  'Estimativas de desempenho em jogos, não resultados de teste. Servem para uma ideia geral. A placa A vale 100%. O arquivo data/gpus.json pode ser editado para corrigir ou acrescentar placas.': 'Gaming performance estimates, not test results. Use them as a general idea. Card A is 100%. The data/gpus.json file can be edited to correct or add cards.',
   'Velocidade e atraso de repetição, e atalhos do Windows que atrapalham no meio do jogo.': 'Repeat speed and delay, and Windows shortcuts that get in the way mid-game.',
   'mova o mouse dentro da área': 'move the mouse inside the area',
   'Última limpeza': 'Last cleanup',
@@ -897,7 +897,7 @@ Object.assign(window.AFINA_I18N.es, {
   'Testa cada roteador entre você e o destino. Perda que aparece num salto e continua até o fim é real; perda só num salto do meio é o roteador ignorando ping, o que é normal.': 'Prueba cada router entre tú y el destino. La pérdida que aparece en un salto y sigue hasta el final es real; la pérdida solo en un salto del medio es el router ignorando el ping, lo cual es normal.',
   'Tudo fica registrado em Restauração, com botão Desfazer.': 'Todo queda registrado en Restauración, con botón Deshacer.',
   'Use para calibrar: todas as faixas de cinza devem ser distintas e o branco não pode “estourar”.': 'Úsalo para calibrar: todas las franjas de gris deben ser distintas y el blanco no puede "quemarse".',
-  'Valores aproximados de desempenho em jogos (média de referência). A placa A vale 100%. O arquivo data/gpus.json pode ser editado para corrigir ou acrescentar placas.': 'Valores aproximados de rendimiento en juegos (media de referencia). La tarjeta A vale 100%. El archivo data/gpus.json puede editarse para corregir o agregar tarjetas.',
+  'Estimativas de desempenho em jogos, não resultados de teste. Servem para uma ideia geral. A placa A vale 100%. O arquivo data/gpus.json pode ser editado para corrigir ou acrescentar placas.': 'Estimaciones de rendimiento en juegos, no resultados de pruebas. Sirven como idea general. La tarjeta A vale 100%. El archivo data/gpus.json puede editarse para corregir o agregar tarjetas.',
   'Velocidade e atraso de repetição, e atalhos do Windows que atrapalham no meio do jogo.': 'Velocidad y retardo de repetición, y atajos de Windows que estorban a mitad del juego.',
   'mova o mouse dentro da área': 'mueve el ratón dentro del área',
   'Última limpeza': 'Última limpieza',
@@ -1357,7 +1357,7 @@ Object.assign(window.AFINA_I18N.es, {
 });
 Object.assign(window.AFINA_I18N.en, {
   "Sem telemetria do Office": "No Office telemetry",
-  "O Word, o Excel e os outros apps do Office param de enviar dados de diagnóstico à Microsoft.": "Word, Excel and the other Office apps stop sending diagnostic data to Microsoft.",
+  "O Word, o Excel e os outros apps do Office param de enviar dados de diagnóstico à Microsoft. Os recursos online ainda enviam o que precisam para funcionar.": "Word, Excel and the other Office apps stop sending diagnostic data to Microsoft. Online features still send what they need to work.",
   "Edge sem anúncios e sugestões": "Edge without ads and suggestions",
   "Tira notícias da nova aba, Rewards, assistente de compras, recomendações e o envio de dados de navegação para personalização.": "Removes new tab news, Rewards, the shopping assistant, recommendations and browsing data sent for personalization.",
   "O navegador passa a mostrar \"Gerenciado pela sua organização\". É só o aviso padrão de que existem políticas ativas.": "The browser starts showing \"Managed by your organization\". It is only the standard notice that policies are active.",
@@ -1473,7 +1473,7 @@ Object.assign(window.AFINA_I18N.en, {
 });
 Object.assign(window.AFINA_I18N.es, {
   "Sem telemetria do Office": "Sin telemetría de Office",
-  "O Word, o Excel e os outros apps do Office param de enviar dados de diagnóstico à Microsoft.": "Word, Excel y las demás apps de Office dejan de enviar datos de diagnóstico a Microsoft.",
+  "O Word, o Excel e os outros apps do Office param de enviar dados de diagnóstico à Microsoft. Os recursos online ainda enviam o que precisam para funcionar.": "Word, Excel y las demás apps de Office dejan de enviar datos de diagnóstico a Microsoft. Las funciones en línea siguen enviando lo que necesitan para funcionar.",
   "Edge sem anúncios e sugestões": "Edge sin anuncios ni sugerencias",
   "Tira notícias da nova aba, Rewards, assistente de compras, recomendações e o envio de dados de navegação para personalização.": "Quita noticias de la nueva pestaña, Rewards, el asistente de compras, las recomendaciones y el envío de datos de navegación para personalización.",
   "O navegador passa a mostrar \"Gerenciado pela sua organização\". É só o aviso padrão de que existem políticas ativas.": "El navegador pasa a mostrar \"Administrado por tu organización\". Es solo el aviso normal de que hay políticas activas.",

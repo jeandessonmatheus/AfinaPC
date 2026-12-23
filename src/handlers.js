@@ -313,7 +313,7 @@ function create(ctx) {
     const bat = await hasBattery();
     return T.C.filter(t => t.level !== 'optional' && !(t.group === 'IA' && t.level !== 'essential') && t.pages.some(p => OPT_PAGES.includes(p)) && !(bat && t.lap)).map(t => t.id);
   }
-  const aiIds = () => T.C.filter(t => t.pages.includes('ai') && t.id !== 'ai_apps').map(t => t.id);
+  const aiIds = () => T.C.filter(t => t.pages.includes('ai') && !['ai_apps', 'ai_chrome', 'ai_brave'].includes(t.id)).map(t => t.id);
   const POWER_IDS = ['win_powerplan', 'gpu_aspm', 'win_wifi_power', 'win_usb_suspend', 'win_parking', 'win_powerthrottle'];
   async function profileIds(id) {
     const bat = await hasBattery();

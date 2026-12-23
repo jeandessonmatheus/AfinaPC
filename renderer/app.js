@@ -831,7 +831,7 @@ PAGES.debloat = async root => {
     };
     async function reload() { items = (await api('tweaks:list', 'debloat')).sort((a, b) => ORDER[a.level] - ORDER[b.level]); for (const t of items) if (t.on) sel.delete(t.id); render(); }
     const applyBtn = btn('Aplicar selecionados', 'primary', null, 'check');
-    applyBtn.onclick = () => busy(applyBtn, async () => { if (!sel.size) return toast('Marque pelo menos um item.', 'warn'); if (!(await confirmBox('Aplicar selecionados', tf`${sel.size} item(ns) serão aplicados. Cada um pode ser desfeito depois.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', [...sel])); if (r) summarize(r); await reload(); });
+    applyBtn.onclick = () => busy(applyBtn, async () => { if (!sel.size) return toast('Marque pelo menos um item.', 'warn'); if (!(await confirmBox('Aplicar selecionados', el('div', {}, el('p', {}, tf`${sel.size} item(ns) serão aplicados. Cada um pode ser desfeito depois.`), items.filter(t => sel.has(t.id) && t.warn).map(t => el('p', { class: 'small', style: { color: 'var(--warn)' } }, '⚠ ' + tr(t.name) + ': ' + tr(t.warn)))), 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', [...sel])); if (r) summarize(r); await reload(); });
     body.replaceChildren(card({ style: { padding: 0 } },
       el('div', { style: { display: 'flex', gap: '10px', padding: '16px 20px', alignItems: 'center', flexWrap: 'wrap' } }, count,
         el('div', { class: 'small muted', style: { flex: 1, minWidth: '240px' } }, 'Telemetria, serviços, tarefas agendadas, sugestões e IA. Essencial é seguro em qualquer PC; Recomendado avisa em amarelo o que se perde; Opcional fica desmarcado.'),
@@ -1415,7 +1415,7 @@ PAGES.placas = async root => {
     card({ style: { marginBottom: '14px' } }, el('div', { class: 'grid two' }, el('label', {}, el('b', {}, 'Placa A'), inA), el('label', {}, el('b', {}, 'Placa B'), inB)),
       el('div', { style: { display: 'flex', alignItems: 'center', marginTop: '12px', gap: '10px' } }, el('span', { class: 'small muted', style: { flex: 1 } }, mine ? 'Placa do seu PC: ' + mine.name : 'Não reconheci a placa deste PC na lista.'), mine ? btn('Usar a minha placa como A', 'sm', () => { A = mine; inA.value = mine.name; render(); }, 'monitor') : null)),
     card({ style: { marginBottom: '14px' } }, verdict),
-    card({}, cardTitle('chart-column', 'Desempenho relativo'), el('p', { class: 'small dim' }, 'Valores aproximados de desempenho em jogos (média de referência). A placa A vale 100%. O arquivo data/gpus.json pode ser editado para corrigir ou acrescentar placas.'), bars));
+    card({}, cardTitle('chart-column', 'Desempenho relativo'), el('p', { class: 'small dim' }, 'Estimativas de desempenho em jogos, não resultados de teste. Servem para uma ideia geral. A placa A vale 100%. O arquivo data/gpus.json pode ser editado para corrigir ou acrescentar placas.'), bars));
   render();
 };
 
@@ -1424,7 +1424,7 @@ PAGES.defia = async root => {
   const [st, ai] = await Promise.all([api('def:status').catch(() => null), api('tweaks:list', 'ai')]);
   const onCount = ai.filter(t => t.on).length;
   const allBtn = btn('Remover toda a IA', 'primary', null, 'bot-off');
-  allBtn.onclick = () => busy(allBtn, async () => { const ids = ai.filter(t => !t.on && !t.unavailable && t.id !== 'ai_apps').map(t => t.id); if (!ids.length) return toast('Os bloqueios de IA já estão ativos.'); if (!(await confirmBox('Remover a IA do Windows', tf`${ids.length} bloqueio(s) serão aplicados por política. Dá para desfazer em Restauração.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r); go('defia'); });
+  allBtn.onclick = () => busy(allBtn, async () => { const ids = ai.filter(t => !t.on && !t.unavailable && !['ai_apps', 'ai_chrome', 'ai_brave'].includes(t.id)).map(t => t.id); if (!ids.length) return toast('Os bloqueios de IA já estão ativos.'); if (!(await confirmBox('Remover a IA do Windows', tf`${ids.length} bloqueio(s) serão aplicados por política. Dá para desfazer em Restauração.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r); go('defia'); });
   const defCard = st ? card({ style: { marginBottom: '14px' } }, cardTitle('shield-check', 'Liberar o AfinaPC no antivírus', el('span', { class: 'tag ' + (st.excluded ? 'ok' : '') }, st.excluded ? 'Liberado' : 'Não liberado')),
     el('p', { class: 'small muted' }, 'Alguns antivírus bloqueiam mudanças de registro e serviços feitas por otimizadores. Esta opção adiciona só a pasta do AfinaPC às exclusões do Microsoft Defender; o app nunca desliga nem contorna a proteção.'),
     st.av.length ? el('p', { class: 'small' }, tf`Antivírus registrado(s): ${st.av.join(', ')}`) : null, el('p', { class: 'small dim mono' }, tf`Pasta: ${st.dir}`),

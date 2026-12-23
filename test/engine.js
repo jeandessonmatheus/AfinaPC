@@ -25,14 +25,16 @@ U.psFile = async (f, a) => {
   for (const s of q.services) out.services[s] = MODE[svc[s]] || null;
   return ok(JSON.stringify(out));
 };
+const exists = fs.existsSync;
+fs.existsSync = p => /\.exe$|Office\\root$/.test(p) || exists(p); // como se todos os programas estivessem instalados
 os.release = () => '10.0.99999';
 const T = require('../src/tweaks');
 
 (async () => {
   assert.equal(T.dxSet('VRROptimizeEnable=0;', 'SwapEffectUpgradeEnable', '1'), 'VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;');
   assert.equal(T.dxSet('SwapEffectUpgradeEnable=1;', 'SwapEffectUpgradeEnable', null), '');
-  // Fora do teste: tarefas agendadas, itens que rodam PowerShell e programas que não estão neste PC.
-  const skip = t => t.tasks.length || t.needs.length || t.post === 'mouse' || (t.custom && !['windowed', 'vrr', 'hibernate'].includes(t.custom));
+  // Fora do teste: tarefas agendadas e itens que rodam PowerShell.
+  const skip = t => t.tasks.length || t.post === 'mouse' || (t.custom && !['windowed', 'vrr', 'hibernate'].includes(t.custom));
   let n = 0;
   for (const t of T.C.filter(x => !skip(x))) {
     for (const filled of [false, true]) {

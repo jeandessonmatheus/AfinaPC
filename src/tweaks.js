@@ -415,7 +415,7 @@ add({ id: 'gpu_hags', pages: ['gpu'], level: 'recommended', group: 'Jogos', tags
 // Chaves conferidas nos modelos .admx do Windows e na documentação de cada navegador.
 add({ id: 'deb_office', pages: ['debloat'], level: 'recommended', group: 'Privacidade', tags: ['PRIVACIDADE'],
   name: 'Sem telemetria do Office',
-  desc: 'O Word, o Excel e os outros apps do Office param de enviar dados de diagnóstico à Microsoft.',
+  desc: 'O Word, o Excel e os outros apps do Office param de enviar dados de diagnóstico à Microsoft. Os recursos online ainda enviam o que precisam para funcionar.',
   needs: ['%ProgramFiles%\\Microsoft Office\\root', '%ProgramFiles(x86)%\\Microsoft Office\\root'],
   regs: [r(CU + 'Software\\Policies\\Microsoft\\office\\common\\clienttelemetry', 'SendTelemetry', D, 3)] });
 
