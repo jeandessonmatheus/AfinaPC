@@ -680,7 +680,7 @@ PAGES.overlay = async root => {
   S.cleanups.push(() => { if (dragging) api('overlay:drag', false).catch(() => {}); });
   drawPos();
   const fpsBtn = btn('Instalar suporte de FPS (PresentMon)', 'sm', null, 'download');
-  fpsBtn.onclick = () => busy(fpsBtn, async () => { const r = await safe(() => api('fps:install')); if (r) toast(r.exe ? 'Suporte de FPS instalado.' : 'Não foi possível instalar pelo winget. Veja o LEIAME para instalar o PresentMon manualmente.', r.exe ? '' : 'warn'); });
+  fpsBtn.onclick = () => busy(fpsBtn, async () => { const r = await safe(() => api('fps:install')); if (r) toast(r.exe ? 'Suporte de FPS instalado.' : 'Não foi possível instalar pelo winget. Veja o README para instalar o PresentMon manualmente.', r.exe ? '' : 'warn'); });
   root.append(head('gauge', 'Overlay de jogo', 'Números do PC por cima do jogo. Funciona com jogos em janela sem bordas (tela cheia exclusiva pode esconder o overlay).'),
     el('div', { class: 'grid two' },
       card({}, cardTitle('monitor-check', 'Prévia com os números reais deste PC'), el('div', { style: { display: 'flex', justifyContent: 'center', padding: '10px 0' } }, preview),
