@@ -1,7 +1,7 @@
 # AfinaPC — guia para o Claude Code
 
 Otimizador e mantenedor de Windows **gratuito e de código aberto** (Electron + Node.js, sem frameworks no front).
-Identidade própria: nome AfinaPC, tema esmeralda, ícone de três sliders. **Não copiar nome, logo, textos ou visual
+Identidade própria: nome AfinaPC, tema roxo escuro, logo "A" em gradiente. **Não copiar nome, logo, textos ou visual
 de produtos comerciais** (o projeto nasceu como alternativa grátis a um otimizador pago; só a *funcionalidade* é inspirada).
 
 Idioma da interface e dos comentários: **português do Brasil**.
