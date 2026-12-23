@@ -16,6 +16,7 @@ function add(o) {
   C.push(Object.assign({
     level: 'recommended', tags: [], regs: [], services: [], tasks: [], pc: [],
     warn: '', reboot: false, lap: false, post: null, custom: null, group: 'Geral',
+    needs: [], min: 0, // needs: basta um destes caminhos existir; min: build mínima do Windows
   }, o));
 }
 
@@ -410,10 +411,340 @@ add({ id: 'gpu_hags', pages: ['gpu'], level: 'recommended', group: 'Jogos', tags
   warn: 'Evite se notar travadas em gravação/transmissão depois de ativar; desfaça e compare.',
   regs: [r(LM + 'SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', 'HwSchMode', D, 2, 1)] });
 
+// ───────────────────────── AMPLIAÇÃO ─────────────────────────
+// Chaves conferidas nos modelos .admx do Windows e na documentação de cada navegador.
+add({ id: 'deb_office', pages: ['debloat'], level: 'recommended', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Sem telemetria do Office',
+  desc: 'O Word, o Excel e os outros apps do Office param de enviar dados de diagnóstico à Microsoft.',
+  needs: ['%ProgramFiles%\\Microsoft Office\\root', '%ProgramFiles(x86)%\\Microsoft Office\\root'],
+  regs: [r(CU + 'Software\\Policies\\Microsoft\\office\\common\\clienttelemetry', 'SendTelemetry', D, 3)] });
+
+add({ id: 'deb_edgeclean', pages: ['debloat'], level: 'optional', group: 'Privacidade', tags: ['LIMPO', 'PRIVACIDADE'],
+  name: 'Edge sem anúncios e sugestões',
+  desc: 'Tira notícias da nova aba, Rewards, assistente de compras, recomendações e o envio de dados de navegação para personalização.',
+  warn: 'O navegador passa a mostrar "Gerenciado pela sua organização". É só o aviso padrão de que existem políticas ativas.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Edge', 'NewTabPageContentEnabled', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\Microsoft\\Edge', 'ShowMicrosoftRewards', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\Microsoft\\Edge', 'EdgeShoppingAssistantEnabled', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\Microsoft\\Edge', 'ShowRecommendationsEnabled', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\Microsoft\\Edge', 'SpotlightExperiencesAndRecommendationsEnabled', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\Microsoft\\Edge', 'PersonalizationReportingEnabled', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\Microsoft\\Edge', 'DiagnosticData', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\Microsoft\\Edge', 'HideFirstRunExperience', D, 1)] });
+
+add({ id: 'deb_brave', pages: ['debloat'], level: 'optional', group: 'Privacidade', tags: ['LIMPO', 'PRIVACIDADE'],
+  name: 'Brave sem carteira, Rewards e VPN',
+  desc: 'Desliga a carteira de criptomoedas, o Rewards, a VPN, as notícias, o Talk e as estatísticas de uso do Brave.',
+  warn: 'O navegador passa a mostrar "Gerenciado pela sua organização". É só o aviso padrão de que existem políticas ativas.',
+  needs: ['%ProgramFiles%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe', '%ProgramFiles(x86)%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe', '%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe'],
+  regs: [r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveWalletDisabled', D, 1),
+    r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveRewardsDisabled', D, 1),
+    r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveVPNDisabled', D, 1),
+    r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveNewsDisabled', D, 1),
+    r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveTalkDisabled', D, 1),
+    r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveP3AEnabled', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveStatsPingEnabled', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveWebDiscoveryEnabled', D, 0)] });
+
+add({ id: 'deb_firefox', pages: ['debloat'], level: 'optional', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Firefox sem telemetria',
+  desc: 'Desliga o envio de dados de uso, os estudos da Mozilla e o agente que verifica o navegador padrão.',
+  warn: 'O navegador passa a mostrar "Gerenciado pela sua organização". É só o aviso padrão de que existem políticas ativas.',
+  needs: ['%ProgramFiles%\\Mozilla Firefox\\firefox.exe', '%ProgramFiles(x86)%\\Mozilla Firefox\\firefox.exe', '%LOCALAPPDATA%\\Mozilla Firefox\\firefox.exe'],
+  regs: [r(LM + 'SOFTWARE\\Policies\\Mozilla\\Firefox', 'DisableTelemetry', D, 1),
+    r(LM + 'SOFTWARE\\Policies\\Mozilla\\Firefox', 'DisableFirefoxStudies', D, 1),
+    r(LM + 'SOFTWARE\\Policies\\Mozilla\\Firefox', 'DisableDefaultBrowserAgent', D, 1)] });
+
+add({ id: 'deb_chrome', pages: ['debloat'], level: 'optional', group: 'Desempenho', tags: ['LIMPO', 'PRIVACIDADE'],
+  name: 'Chrome fecha de verdade',
+  desc: 'Ao fechar a janela, o Chrome não continua rodando em segundo plano. Também para de enviar estatísticas de uso.',
+  warn: 'O navegador passa a mostrar "Gerenciado pela sua organização". É só o aviso padrão de que existem políticas ativas.',
+  needs: ['%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe', '%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe', '%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe'],
+  regs: [r(LM + 'SOFTWARE\\Policies\\Google\\Chrome', 'BackgroundModeEnabled', D, 0),
+    r(LM + 'SOFTWARE\\Policies\\Google\\Chrome', 'MetricsReportingEnabled', D, 0)] });
+
+add({ id: 'deb_wpbt', pages: ['debloat'], level: 'optional', group: 'Segurança', tags: ['LIMPO'], reboot: true,
+  name: 'Bloquear programas embutidos na placa-mãe',
+  desc: 'Impede o fabricante de instalar programas no Windows a partir da BIOS (WPBT), mesmo depois de formatar.',
+  warn: 'Em notebooks, o rastreamento antifurto e o assistente de drivers do fabricante podem parar de se reinstalar.',
+  regs: [r(LM + 'SYSTEM\\CurrentControlSet\\Control\\Session Manager', 'DisableWpbtExecution', D, 1)] });
+
+add({ id: 'deb_inking', pages: ['debloat'], level: 'recommended', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Sem coleta do que você digita',
+  desc: 'O Windows para de guardar palavras digitadas, escrita à mão e contatos para montar um dicionário pessoal.',
+  regs: [r(CU + 'Software\\Microsoft\\InputPersonalization', 'RestrictImplicitInkCollection', D, 1, 0),
+    r(CU + 'Software\\Microsoft\\InputPersonalization', 'RestrictImplicitTextCollection', D, 1, 0),
+    r(CU + 'Software\\Microsoft\\InputPersonalization\\TrainedDataStore', 'HarvestContacts', D, 0, 1),
+    r(CU + 'Software\\Microsoft\\Personalization\\Settings', 'AcceptedPrivacyPolicy', D, 0, 1)] });
+
+add({ id: 'deb_speech', pages: ['debloat'], level: 'recommended', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Sem reconhecimento de voz online',
+  desc: 'A sua voz deixa de ser enviada aos servidores da Microsoft. O reconhecimento feito no próprio PC continua.',
+  regs: [r(CU + 'Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy', 'HasAccepted', D, 0)] });
+
+add({ id: 'deb_langlist', pages: ['debloat'], level: 'recommended', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Não informar seus idiomas aos sites',
+  desc: 'Os sites deixam de ler a lista de idiomas do Windows, usada para ajudar a identificar você.',
+  regs: [r(CU + 'Control Panel\\International\\User Profile', 'HttpAcceptLanguageOptOut', D, 1)] });
+
+add({ id: 'deb_launchtrack', pages: ['debloat'], level: 'optional', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Não registrar os apps que você abre',
+  desc: 'O Windows para de anotar quais programas você usa para personalizar o Iniciar e a busca.',
+  warn: 'A lista de apps mais usados do Iniciar some.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', 'Start_TrackProgs', D, 0, 1)] });
+
+add({ id: 'deb_onedrive', pages: ['debloat'], level: 'optional', group: 'Privacidade', tags: ['LIMPO'],
+  name: 'Impedir o OneDrive de rodar',
+  desc: 'Bloqueia a sincronização do OneDrive por política. O programa continua instalado.',
+  warn: 'Arquivos que estão só na nuvem deixam de abrir neste PC, e a Área de Trabalho e os Documentos param de ter cópia no OneDrive. Baixe o que precisar antes.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive', 'DisableFileSyncNGSC', D, 1)] });
+
+add({ id: 'deb_scoobe', pages: ['debloat'], level: 'recommended', group: 'Geral', tags: ['LIMPO'],
+  name: 'Sem "Vamos terminar de configurar seu PC"',
+  desc: 'Tira a tela azul que aparece depois de atualizações oferecendo OneDrive, Microsoft 365 e Edge.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement', 'ScoobeSystemSettingEnabled', D, 0, 1)] });
+
+add({ id: 'deb_syncads', pages: ['debloat'], level: 'recommended', group: 'Geral', tags: ['LIMPO'],
+  name: 'Sem anúncios no Explorador de Arquivos',
+  desc: 'Desliga os avisos de provedores de sincronização, usados para oferecer OneDrive e Microsoft 365.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', 'ShowSyncProviderNotifications', D, 0, 1)] });
+
+add({ id: 'deb_accountads', pages: ['debloat'], level: 'recommended', group: 'Geral', tags: ['LIMPO'],
+  name: 'Sem ofertas de conta em Configurações',
+  desc: 'Remove as ofertas do Microsoft 365 e os avisos sobre a conta Microsoft dentro do Windows.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent', 'DisableConsumerAccountStateContent', D, 1)] });
+
+add({ id: 'deb_maps', pages: ['debloat'], level: 'optional', group: 'Desempenho', tags: ['LIMPO'],
+  name: 'Desligar o serviço de mapas offline',
+  desc: 'O MapsBroker baixa e atualiza mapas para o app Mapas. Sem uso, só ocupa memória.',
+  services: [{ n: 'MapsBroker', onMode: 'Disabled', cfgOn: 'disabled', delayed: true, stop: true }] });
+
+add({ id: 'deb_retail', pages: ['debloat'], level: 'optional', group: 'Geral', tags: ['LIMPO'],
+  name: 'Desligar o modo de demonstração de loja',
+  desc: 'O serviço RetailDemo só serve para PCs em vitrine de loja.',
+  services: [{ n: 'RetailDemo', onMode: 'Disabled', cfgOn: 'disabled', cfgOff: 'demand', stop: true }] });
+
+add({ id: 'deb_cdp', pages: ['debloat'], level: 'optional', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Sem compartilhamento entre dispositivos',
+  desc: 'O PC deixa de procurar e trocar dados com seus outros aparelhos pela conta Microsoft.',
+  warn: 'O Vincular ao Celular e o compartilhamento por proximidade param de funcionar.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\System', 'EnableCdp', D, 0)] });
+
+add({ id: 'deb_clipcloud', pages: ['debloat'], level: 'optional', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Área de transferência só neste PC',
+  desc: 'O que você copia não é enviado à nuvem da Microsoft. O histórico local (Win+V) continua.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\System', 'AllowCrossDeviceClipboard', D, 0)] });
+
+add({ id: 'win_bgapps', pages: ['windows'], level: 'optional', group: 'Desempenho', tags: ['LIMPO'],
+  name: 'Apps da Store não rodam em segundo plano',
+  desc: 'Apps da Microsoft Store só funcionam enquanto estão abertos.',
+  warn: 'Alarmes, e-mail, WhatsApp e outros apps da Store podem parar de avisar quando estiverem fechados.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy', 'LetAppsRunInBackground', D, 2)] });
+
+add({ id: 'win_parking', pages: ['windows'], level: 'optional', group: 'Desempenho', tags: ['FPS', 'INPUT LAG'], lap: true,
+  name: 'Núcleos do processador sempre acordados',
+  desc: 'O Windows deixa de "estacionar" núcleos parados, o que evita pequenas travadas quando o jogo precisa deles.',
+  warn: 'Gasta mais energia e esquenta mais. Vale só para o plano de energia em uso. Evite nos Ryzen X3D com dois blocos de núcleos (como 7950X3D e 9950X3D): neles, estacionar núcleos ajuda nos jogos.',
+  pc: [{ sub: '54533251-82be-4824-96c1-47b60b740d00', set: '0cc5b647-c1df-4637-891a-dec35c318583', on: 100, off: 10 }] });
+
+add({ id: 'win_powerthrottle', pages: ['windows'], level: 'optional', group: 'Desempenho', tags: ['FPS'], lap: true, reboot: true,
+  name: 'Sem limite de energia em programas de fundo',
+  desc: 'O Windows deixa de reduzir a velocidade do processador para programas que não estão em primeiro plano.',
+  warn: 'Gasta mais bateria.',
+  regs: [r(LM + 'SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling', 'PowerThrottlingOff', D, 1)] });
+
+add({ id: 'win_hibernate', pages: ['windows'], level: 'optional', group: 'Avançado', tags: ['LIMPO'], custom: 'hibernate',
+  name: 'Desligar a hibernação',
+  desc: 'Apaga o hiberfil.sys, que ocupa vários GB no disco do Windows.',
+  warn: 'Hibernar e a Inicialização Rápida deixam de existir. Em notebook, se a bateria acabar com o PC suspenso, o que não foi salvo se perde.' });
+
+add({ id: 'win_wsearch', pages: ['windows'], level: 'optional', group: 'Desempenho', tags: [],
+  name: 'Desligar a indexação de arquivos',
+  desc: 'O serviço WSearch para de ler o disco em segundo plano. Ajuda mais em HD do que em SSD.',
+  warn: 'A busca do Windows fica bem mais lenta, e a busca do Outlook pode parar de achar mensagens.',
+  services: [{ n: 'WSearch', onMode: 'Disabled', cfgOn: 'disabled', delayed: true, stop: true }] });
+
+add({ id: 'win_ipv4', pages: ['windows'], level: 'optional', group: 'Rede', tags: ['REDE'], reboot: true,
+  name: 'Preferir IPv4',
+  desc: 'Usa IPv4 antes de IPv6 sem desligar o IPv6. Ajuda quando o IPv6 do provedor é lento ou instável.',
+  regs: [r(LM + 'SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters', 'DisabledComponents', D, 32)] });
+
+add({ id: 'win_teredo', pages: ['windows'], level: 'optional', group: 'Rede', tags: ['REDE'],
+  name: 'Desligar o túnel Teredo',
+  desc: 'Fecha o túnel que leva IPv6 por dentro do IPv4. Quase nada usa isso hoje.',
+  warn: 'O chat e o multijogador do Xbox no PC, e alguns jogos como Forza, dependem do Teredo.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\TCPIP\\v6Transition', 'Teredo_State', S, 'Disabled')] });
+
+add({ id: 'win_llmnr', pages: ['windows'], level: 'optional', group: 'Segurança', tags: ['REDE'],
+  name: 'Desligar o LLMNR',
+  desc: 'O PC deixa de perguntar nomes para a rede toda, um pedido que invasores usam para roubar senhas em Wi-Fi público.',
+  warn: 'Em redes antigas, outros PCs podem não abrir mais pelo nome; use o endereço IP.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient', 'EnableMulticast', D, 0)] });
+
+add({ id: 'win_autoplay', pages: ['windows'], level: 'optional', group: 'Segurança', tags: [],
+  name: 'Sem Reprodução Automática',
+  desc: 'Pen drives, celulares e discos não abrem nem executam nada sozinhos ao conectar.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\AutoplayHandlers', 'DisableAutoplay', D, 1, 0),
+    r(LM + 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer', 'NoDriveTypeAutoRun', D, 255)] });
+
+add({ id: 'win_driverswu', pages: ['windows'], level: 'optional', group: 'Atualizações', tags: [],
+  name: 'Windows Update sem drivers',
+  desc: 'O Windows para de trocar o driver da placa de vídeo e de outras peças por conta própria.',
+  warn: 'Você passa a cuidar dos drivers. Um aparelho novo pode não funcionar até você instalar o dele.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate', 'ExcludeWUDriversInQualityUpdate', D, 1)] });
+
+add({ id: 'win_longpaths', pages: ['windows'], level: 'optional', group: 'Avançado', tags: [],
+  name: 'Aceitar caminhos longos',
+  desc: 'Remove o limite de 260 letras no caminho dos arquivos para os programas que aceitam. Útil para quem programa.',
+  regs: [r(LM + 'SYSTEM\\CurrentControlSet\\Control\\FileSystem', 'LongPathsEnabled', D, 1, 0)] });
+
+add({ id: 'win_bsod', pages: ['windows'], level: 'optional', group: 'Avançado', tags: [],
+  name: 'Tela azul com detalhes',
+  desc: 'Se o Windows travar, a tela de erro mostra os códigos técnicos que ajudam a achar a causa.',
+  regs: [r(LM + 'SYSTEM\\CurrentControlSet\\Control\\CrashControl', 'DisplayParameters', D, 1)] });
+
+add({ id: 'win_xboxbtn', pages: ['windows'], level: 'optional', group: 'Jogos', tags: [],
+  name: 'Botão Xbox do controle não abre a Game Bar',
+  desc: 'Evita que a Game Bar apareça por cima do jogo quando você aperta o botão do meio do controle.',
+  regs: [r(CU + 'Software\\Microsoft\\GameBar', 'UseNexusForGameBarEnabled', D, 0, 1)] });
+
+add({ id: 'win_dark', pages: ['windows'], level: 'optional', group: 'Personalização', tags: [], post: 'explorer',
+  name: 'Tema escuro',
+  desc: 'Deixa o Windows e os apps no modo escuro. O Explorador reinicia para aplicar.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', 'AppsUseLightTheme', D, 0, 1),
+    r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', 'SystemUsesLightTheme', D, 0, 1)] });
+
+add({ id: 'win_startrec', pages: ['windows'], level: 'optional', group: 'Personalização', tags: ['LIMPO'], min: 22000,
+  name: 'Iniciar sem sugestões',
+  desc: 'Tira dicas, atalhos e apps promovidos da área Recomendados do menu Iniciar.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', 'Start_IrisRecommendations', D, 0, 1)] });
+
+add({ id: 'win_recents', pages: ['windows'], level: 'optional', group: 'Privacidade', tags: ['PRIVACIDADE'],
+  name: 'Sem arquivos recentes',
+  desc: 'O Iniciar e o Explorador param de mostrar os últimos arquivos e as pastas mais usadas.',
+  warn: 'As listas de arquivos recentes ao clicar com o botão direito na barra de tarefas também somem.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', 'Start_TrackDocs', D, 0, 1),
+    r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer', 'ShowRecent', D, 0, 1),
+    r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer', 'ShowFrequent', D, 0, 1)] });
+
+add({ id: 'win_photoviewer', pages: ['windows'], level: 'optional', group: 'Personalização', tags: [],
+  name: 'Visualizador de Fotos clássico',
+  desc: 'Traz de volta o visualizador leve do Windows 7 na lista "Abrir com" para JPG, PNG, BMP e GIF.',
+  regs: [r(LM + 'SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations', '.jpg', S, 'PhotoViewer.FileAssoc.Tiff'),
+    r(LM + 'SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations', '.jpeg', S, 'PhotoViewer.FileAssoc.Tiff'),
+    r(LM + 'SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations', '.png', S, 'PhotoViewer.FileAssoc.Tiff'),
+    r(LM + 'SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations', '.bmp', S, 'PhotoViewer.FileAssoc.Tiff'),
+    r(LM + 'SOFTWARE\\Microsoft\\Windows Photo Viewer\\Capabilities\\FileAssociations', '.gif', S, 'PhotoViewer.FileAssoc.Tiff')] });
+
+add({ id: 'win_endtask', pages: ['windows'], level: 'optional', group: 'Geral', tags: [], min: 22631,
+  name: '"Finalizar tarefa" na barra de tarefas',
+  desc: 'Clique com o botão direito no ícone de um programa travado para fechá-lo sem abrir o Gerenciador de Tarefas.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings', 'TaskbarEndTask', D, 1, 0)] });
+
+add({ id: 'win_taskview', pages: ['windows'], level: 'optional', group: 'Personalização', tags: ['LIMPO'],
+  name: 'Sem o botão Visão de Tarefas',
+  desc: 'Tira o botão da barra de tarefas. O atalho Win+Tab continua funcionando.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', 'ShowTaskViewButton', D, 0, 1)] });
+
+add({ id: 'win_searchicon', pages: ['windows'], level: 'optional', group: 'Personalização', tags: ['LIMPO'],
+  name: 'Busca da barra de tarefas só com ícone',
+  desc: 'Troca a caixa de pesquisa larga por um ícone e libera espaço na barra.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Search', 'SearchboxTaskbarMode', D, 1, 2)] });
+
+add({ id: 'win_seconds', pages: ['windows'], level: 'optional', group: 'Personalização', tags: [],
+  name: 'Segundos no relógio',
+  desc: 'Mostra os segundos no relógio da barra de tarefas.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', 'ShowSecondsInSystemClock', D, 1)] });
+
+add({ id: 'win_compact', pages: ['windows'], level: 'optional', group: 'Personalização', tags: [], min: 22000,
+  name: 'Explorador de Arquivos compacto',
+  desc: 'Diminui o espaço entre os itens e mostra mais arquivos por tela.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', 'UseCompactMode', D, 1, 0)] });
+
+add({ id: 'win_nolock', pages: ['windows'], level: 'optional', group: 'Personalização', tags: [],
+  name: 'Pular a tela de bloqueio',
+  desc: 'Vai direto para a senha ou o PIN, sem a tela com o relógio e a foto. A senha continua sendo pedida.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization', 'NoLockScreen', D, 1)] });
+
+add({ id: 'gpu_windowed', pages: ['gpu'], level: 'optional', group: 'Jogos', tags: ['INPUT LAG'], custom: 'windowed', min: 22000,
+  name: 'Otimizações para jogos em janela',
+  desc: 'Jogos DirectX 10 e 11 em janela ou sem bordas passam a usar o modo de exibição novo, com menos atraso.',
+  warn: 'Se um jogo piscar ou travar depois disso, desfaça.' });
+
+add({ id: 'gpu_vrr', pages: ['gpu'], level: 'optional', group: 'Jogos', tags: [], custom: 'vrr',
+  name: 'Taxa de atualização variável em mais jogos',
+  desc: 'Liga o VRR do Windows em jogos DirectX 11 de tela cheia que não têm suporte próprio. Precisa de monitor FreeSync ou G-Sync.' });
+
+add({ id: 'kb_printscreen', pages: ['keyboard'], level: 'optional', group: 'Teclado', tags: [],
+  name: 'Print Screen livre',
+  desc: 'A tecla volta a copiar a tela em vez de abrir a Ferramenta de Captura. Win+Shift+S continua abrindo.',
+  regs: [r(CU + 'Control Panel\\Keyboard', 'PrintScreenKeyForSnippingEnabled', D, 0)] });
+
+add({ id: 'kb_winkeys', pages: ['keyboard'], level: 'optional', group: 'Teclado', tags: [], post: 'explorer',
+  name: 'Bloquear atalhos da tecla Windows',
+  desc: 'Win+D, Win+L e parecidos deixam de tirar você do jogo. O Explorador reinicia para aplicar.',
+  warn: 'Atalhos úteis, como Win+E e Win+V, também param em todo o Windows.',
+  regs: [r(CU + 'Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer', 'NoWinKeys', D, 1)] });
+
+add({ id: 'ai_settings', pages: ['ai'], level: 'optional', group: 'IA', tags: ['IA'], min: 26100,
+  name: 'Sem agente de IA em Configurações',
+  desc: 'Desliga a busca com IA que tenta mudar opções do Windows por você.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI', 'DisableSettingsAgent', D, 1)] });
+
+add({ id: 'ai_models', pages: ['ai'], level: 'optional', group: 'IA', tags: ['IA', 'PRIVACIDADE'], min: 26100,
+  name: 'Apps sem acesso à IA do Windows',
+  desc: 'Nega aos apps da Store o uso dos modelos de IA que vêm com o Windows.',
+  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy', 'LetAppsAccessSystemAIModels', D, 2)] });
+
+add({ id: 'ai_chrome', pages: ['ai'], level: 'optional', group: 'IA', tags: ['IA'],
+  name: 'Sem Gemini no Chrome',
+  desc: 'Desliga o Gemini e os recursos de IA generativa do Google Chrome.',
+  warn: 'O navegador passa a mostrar "Gerenciado pela sua organização". É só o aviso padrão de que existem políticas ativas.',
+  needs: ['%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe', '%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe', '%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe'],
+  regs: [r(LM + 'SOFTWARE\\Policies\\Google\\Chrome', 'GenAiDefaultSettings', D, 2),
+    r(LM + 'SOFTWARE\\Policies\\Google\\Chrome', 'GeminiSettings', D, 1)] });
+
+add({ id: 'ai_brave', pages: ['ai'], level: 'optional', group: 'IA', tags: ['IA'],
+  name: 'Sem Leo no Brave',
+  desc: 'Desliga o Leo, o assistente de IA do Brave.',
+  warn: 'O navegador passa a mostrar "Gerenciado pela sua organização". É só o aviso padrão de que existem políticas ativas.',
+  needs: ['%ProgramFiles%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe', '%ProgramFiles(x86)%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe', '%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\Application\\brave.exe'],
+  regs: [r(LM + 'SOFTWARE\\Policies\\BraveSoftware\\Brave', 'BraveAIChatEnabled', D, 0)] });
+
 // ───────────────────────── Implementações "custom" ─────────────────────────
 const GUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
 
+// As opções gráficas do Windows dividem um único texto: "SwapEffectUpgradeEnable=1;VRROptimizeEnable=0;".
+function dxSet(text, name, value) {
+  const parts = String(text || '').split(';').filter(p => p && p.split('=')[0] !== name);
+  if (value !== null) parts.push(name + '=' + value);
+  return parts.length ? parts.join(';') + ';' : '';
+}
+const dxGet = (text, name) => { const p = String(text || '').split(';').find(x => x.split('=')[0] === name); return p ? p.split('=')[1] : null; };
+const DX = ['HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences', 'DirectXUserGlobalSettings'];
+const dxRead = async () => ((await run('reg', ['query', DX[0], '/v', DX[1]])).stdout.match(/REG_SZ\s+(.*)/) || [])[1] || '';
+async function dxWrite(name, value) {
+  const text = dxSet((await dxRead()).trim(), name, value);
+  const x = text ? await U.regAdd(DX[0], DX[1], S, text) : await U.regDel(DX[0], DX[1]);
+  if (text && x.code !== 0) throw new Error(x.stderr.trim() || 'falhou');
+}
+const dxFlag = name => ({
+  async check() { return dxGet((await dxRead()).trim(), name) === '1'; },
+  async apply() { const prev = dxGet((await dxRead()).trim(), name); await dxWrite(name, '1'); return { prev }; },
+  async revert(p) { await dxWrite(name, p ? p.prev : null); },
+});
+
 const CUSTOM = {
+  windowed: dxFlag('SwapEffectUpgradeEnable'),
+  vrr: dxFlag('VRROptimizeEnable'),
+  hibernate: {
+    async check() {
+      const x = await run('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power', '/v', 'HibernateEnabled']);
+      const m = x.stdout.match(/0x([0-9a-f]+)/i); return m ? parseInt(m[1], 16) === 0 : null;
+    },
+    async apply() { const x = await run('powercfg', ['/hibernate', 'off']); if (x.code !== 0) throw new Error((x.stderr || x.stdout).trim() || 'falhou'); },
+    async revert() { await run('powercfg', ['/hibernate', 'on']); },
+  },
   powerplan: {
     async check() { const x = await run('powercfg', ['/getactivescheme']); if (x.code !== 0) return null; return /AfinaPC/i.test(x.stdout); },
     async apply() {
@@ -518,18 +849,24 @@ async function snapshot(list) {
   return U.parseJson(x, { regs: {}, services: {}, tasks: {} }) || { regs: {}, services: {}, tasks: {} };
 }
 
+// /qh em vez de /query: o segundo não mostra as opções ocultas, como o estacionamento de núcleos.
 async function readPc(c) {
-  const x = await run('powercfg', ['/query', 'SCHEME_CURRENT', c.sub, c.set]);
+  const x = await run('powercfg', ['/qh', 'SCHEME_CURRENT', c.sub, c.set]);
   const m = x.stdout.match(/0x[0-9a-fA-F]{8}/g);
   if (!m || m.length < 2) return null;
   return { ac: parseInt(m[m.length - 2], 16), dc: parseInt(m[m.length - 1], 16) };
 }
+
+const build = () => Number(os.release().split('.')[2]) || 0;
+const expand = p => p.replace(/%([^%]+)%/g, (_, n) => process.env[n] || '');
+const fits = t => build() >= t.min && (!t.needs.length || t.needs.some(p => fs.existsSync(expand(p))));
 
 async function readStates(list = C) {
   const snap = await snapshot(list);
   const out = {};
   await Promise.all(list.map(async t => {
     let ok = true, unavailable = false;
+    if (!fits(t)) { out[t.id] = { on: false, unavailable: true }; return; }
     for (const c of t.regs) if (!regOn(c, snap.regs[c.k + '|' + c.n])) ok = false;
     for (const s of t.services) {
       const m = snap.services[s.n];
@@ -618,9 +955,9 @@ async function revertOne(t) {
   const MODE = { Auto: 'auto', Manual: 'demand', Disabled: 'disabled' };
   for (const s of t.services) {
     const pm = p && p.services[s.n];
-    const cfg = MODE[pm] || 'auto';
+    const cfg = pm === 'Auto' || (!pm && !s.cfgOff) ? (s.delayed ? 'delayed-auto' : 'auto') : MODE[pm] || s.cfgOff || 'auto';
     await run('sc', ['config', s.n, 'start=', cfg]);
-    if (cfg === 'auto' && s.stop) await run('sc', ['start', s.n]);
+    if (cfg.endsWith('auto') && s.stop) await run('sc', ['start', s.n]);
   }
   for (const x of t.tasks) {
     const ps0 = p && p.tasks[x.p + x.n];
@@ -672,4 +1009,4 @@ function history() {
   return Object.entries(h).filter(([id]) => byId[id]).map(([id, v]) => ({ id, at: v.at, name: byId[id].name, group: byId[id].group })).sort((a, b) => a.at < b.at ? 1 : -1);
 }
 
-module.exports = { C, byId, list, details, readStates, applyMany, revertMany, history, restorePoint };
+module.exports = { C, byId, list, details, readStates, applyMany, revertMany, history, restorePoint, dxSet };

@@ -36,6 +36,60 @@
   "oss": true
  },
  {
+  "id": "Zen-Team.Zen-Browser",
+  "name": "Zen Browser",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "Mozilla.Firefox.ESR",
+  "name": "Firefox ESR",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "TorProject.TorBrowser",
+  "name": "Tor Browser",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "Ablaze.Floorp",
+  "name": "Floorp",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "Waterfox.Waterfox",
+  "name": "Waterfox",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "eloston.ungoogled-chromium",
+  "name": "ungoogled-chromium",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "MullvadVPN.MullvadBrowser",
+  "name": "Mullvad Browser",
+  "cat": "Navegadores",
+  "oss": true
+ },
+ {
+  "id": "DuckDuckGo.DesktopBrowser",
+  "name": "DuckDuckGo",
+  "cat": "Navegadores",
+  "oss": false
+ },
+ {
+  "id": "Opera.OperaGX",
+  "name": "Opera GX",
+  "cat": "Navegadores",
+  "oss": false
+ },
+ {
   "id": "Discord.Discord",
   "name": "Discord",
   "cat": "Comunicação",
@@ -84,10 +138,58 @@
   "oss": true
  },
  {
-  "id": "Viber.Viber",
+  "id": "Rakuten.Viber",
   "name": "Viber",
   "cat": "Comunicação",
   "oss": false
+ },
+ {
+  "id": "Vencord.Vesktop",
+  "name": "Vesktop",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Mumble.Mumble.Client",
+  "name": "Mumble",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "TeamSpeakSystems.TeamSpeakClient",
+  "name": "TeamSpeak 3",
+  "cat": "Comunicação",
+  "oss": false
+ },
+ {
+  "id": "RocketChat.RocketChat",
+  "name": "Rocket.Chat",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Zulip.Zulip",
+  "name": "Zulip",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Mattermost.MattermostDesktop",
+  "name": "Mattermost",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Betterbird.Betterbird",
+  "name": "Betterbird",
+  "cat": "Comunicação",
+  "oss": true
+ },
+ {
+  "id": "Session.Session",
+  "name": "Session",
+  "cat": "Comunicação",
+  "oss": true
  },
  {
   "id": "Git.Git",
@@ -192,6 +294,210 @@
   "oss": true
  },
  {
+  "id": "VSCodium.VSCodium",
+  "name": "VSCodium",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "ZedIndustries.Zed",
+  "name": "Zed",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.VisualStudio.2022.Community",
+  "name": "Visual Studio Community 2022",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "JetBrains.IntelliJIDEA.Community",
+  "name": "IntelliJ IDEA Community",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "JetBrains.PyCharm.Community",
+  "name": "PyCharm Community",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Google.AndroidStudio",
+  "name": "Android Studio",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "SublimeHQ.SublimeText.4",
+  "name": "Sublime Text 4",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "Insomnia.Insomnia",
+  "name": "Insomnia",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Bruno.Bruno",
+  "name": "Bruno",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "DBeaver.DBeaver.Community",
+  "name": "DBeaver",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "HeidiSQL.HeidiSQL",
+  "name": "HeidiSQL",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "WinSCP.WinSCP",
+  "name": "WinSCP",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "PuTTY.PuTTY",
+  "name": "PuTTY",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.PowerShell",
+  "name": "PowerShell 7",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.DotNet.SDK.10",
+  "name": ".NET SDK 10",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Python.Python.3.14",
+  "name": "Python 3.14",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Oven-sh.Bun",
+  "name": "Bun",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "DenoLand.Deno",
+  "name": "Deno",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "astral-sh.uv",
+  "name": "uv",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "pnpm.pnpm",
+  "name": "pnpm",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Yarn.Yarn",
+  "name": "Yarn",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Unity.UnityHub",
+  "name": "Unity Hub",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "GodotEngine.GodotEngine",
+  "name": "Godot",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "RedHat.Podman-Desktop",
+  "name": "Podman Desktop",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Oracle.VirtualBox",
+  "name": "VirtualBox",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Atlassian.Sourcetree",
+  "name": "Sourcetree",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "Fork.Fork",
+  "name": "Fork",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "JesseDuffield.lazygit",
+  "name": "lazygit",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Starship.Starship",
+  "name": "Starship",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "JanDeDobbeleer.OhMyPosh",
+  "name": "Oh My Posh",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Helix.Helix",
+  "name": "Helix",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "ApacheFriends.Xampp.8.2",
+  "name": "XAMPP 8.2",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
+  "id": "Hashicorp.Terraform",
+  "name": "Terraform",
+  "cat": "Desenvolvimento",
+  "oss": false
+ },
+ {
+  "id": "Kubernetes.kubectl",
+  "name": "kubectl",
+  "cat": "Desenvolvimento",
+  "oss": true
+ },
+ {
   "id": "Adobe.Acrobat.Reader.64-bit",
   "name": "Adobe Acrobat Reader",
   "cat": "Documentos",
@@ -218,6 +524,78 @@
  {
   "id": "SumatraPDF.SumatraPDF",
   "name": "SumatraPDF",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "ONLYOFFICE.DesktopEditors",
+  "name": "ONLYOFFICE",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "Foxit.FoxitReader",
+  "name": "Foxit PDF Reader",
+  "cat": "Documentos",
+  "oss": false
+ },
+ {
+  "id": "Joplin.Joplin",
+  "name": "Joplin",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "Notion.Notion",
+  "name": "Notion",
+  "cat": "Documentos",
+  "oss": false
+ },
+ {
+  "id": "Logseq.Logseq",
+  "name": "Logseq",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "calibre.calibre",
+  "name": "calibre",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "geeksoftwareGmbH.PDF24Creator",
+  "name": "PDF24 Creator",
+  "cat": "Documentos",
+  "oss": false
+ },
+ {
+  "id": "Anki.Anki",
+  "name": "Anki",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "MarkText.MarkText",
+  "name": "MarkText",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "DigitalScholar.Zotero",
+  "name": "Zotero",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "PDFsam.PDFsam",
+  "name": "PDFsam Basic",
+  "cat": "Documentos",
+  "oss": true
+ },
+ {
+  "id": "JohnMacFarlane.Pandoc",
+  "name": "Pandoc",
   "cat": "Documentos",
   "oss": true
  },
@@ -270,6 +648,132 @@
   "oss": true
  },
  {
+  "id": "Mojang.MinecraftLauncher",
+  "name": "Minecraft Launcher",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "PrismLauncher.PrismLauncher",
+  "name": "Prism Launcher",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "Modrinth.ModrinthApp",
+  "name": "Modrinth App",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "Overwolf.CurseForge",
+  "name": "CurseForge",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "RiotGames.LeagueOfLegends.BR",
+  "name": "League of Legends (Brasil)",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "RiotGames.Valorant.BR",
+  "name": "VALORANT (Brasil)",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "Roblox.Roblox",
+  "name": "Roblox",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "Amazon.Games",
+  "name": "Amazon Games",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "ItchIo.Itch",
+  "name": "itch",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "Nvidia.GeForceNow",
+  "name": "GeForce NOW",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "Parsec.Parsec",
+  "name": "Parsec",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "Libretro.RetroArch",
+  "name": "RetroArch",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "DolphinEmulator.Dolphin",
+  "name": "Dolphin",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "PCSX2Team.PCSX2",
+  "name": "PCSX2",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "PPSSPPTeam.PPSSPP",
+  "name": "PPSSPP",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "Cemu.Cemu",
+  "name": "Cemu",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "Vita3K.Vita3K",
+  "name": "Vita3K",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "ppy.osu",
+  "name": "osu!(lazer)",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "NexusMods.Vortex",
+  "name": "Vortex",
+  "cat": "Jogos",
+  "oss": true
+ },
+ {
+  "id": "PlayStation.PSRemotePlay",
+  "name": "PS Remote Play",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
+  "id": "FACEITLTD.FACEITClient",
+  "name": "FACEIT",
+  "cat": "Jogos",
+  "oss": false
+ },
+ {
   "id": "VideoLAN.VLC",
   "name": "VLC",
   "cat": "Multimídia",
@@ -320,6 +824,186 @@
  {
   "id": "ShareX.ShareX",
   "name": "ShareX",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "GIMP.GIMP.3",
+  "name": "GIMP 3",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Inkscape.Inkscape",
+  "name": "Inkscape",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "KDE.Krita",
+  "name": "Krita",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "BlenderFoundation.Blender",
+  "name": "Blender",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "KDE.Kdenlive",
+  "name": "Kdenlive",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Meltytech.Shotcut",
+  "name": "Shotcut",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "OpenShot.OpenShot",
+  "name": "OpenShot",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "dotPDN.PaintDotNet",
+  "name": "paint.net",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "IrfanSkiljan.IrfanView",
+  "name": "IrfanView",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "nomacs.nomacs",
+  "name": "nomacs",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "darktable.darktable",
+  "name": "darktable",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Upscayl.Upscayl",
+  "name": "Upscayl",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "clsid2.mpc-hc",
+  "name": "MPC-HC",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "MPC-BE.MPC-BE",
+  "name": "MPC-BE",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Daum.PotPlayer",
+  "name": "PotPlayer",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "AIMP.AIMP",
+  "name": "AIMP",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "PeterPawlowski.foobar2000",
+  "name": "foobar2000",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "Deezer.Deezer",
+  "name": "Deezer",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "TIDALMusicAS.TIDAL",
+  "name": "TIDAL",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "Apple.iTunes",
+  "name": "iTunes",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "yt-dlp.yt-dlp",
+  "name": "yt-dlp",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "MoritzBunkus.MKVToolNix",
+  "name": "MKVToolNix",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "MediaArea.MediaInfo.GUI",
+  "name": "MediaInfo",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "ch.LosslessCut",
+  "name": "LosslessCut",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "ByteDance.CapCut",
+  "name": "CapCut",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "Figma.Figma",
+  "name": "Figma",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "Streamlabs.Streamlabs",
+  "name": "Streamlabs Desktop",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Elgato.StreamDeck",
+  "name": "Elgato Stream Deck",
+  "cat": "Multimídia",
+  "oss": false
+ },
+ {
+  "id": "Greenshot.Greenshot",
+  "name": "Greenshot",
+  "cat": "Multimídia",
+  "oss": true
+ },
+ {
+  "id": "Flameshot.Flameshot",
+  "name": "Flameshot",
   "cat": "Multimídia",
   "oss": true
  },
@@ -384,7 +1068,7 @@
   "oss": true
  },
  {
-  "id": "AnyDeskSoftware.AnyDesk",
+  "id": "AnyDesk.AnyDesk",
   "name": "AnyDesk",
   "cat": "Utilitários",
   "oss": false
@@ -398,6 +1082,270 @@
  {
   "id": "Tailscale.Tailscale",
   "name": "Tailscale",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "RARLab.WinRAR",
+  "name": "WinRAR",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "M2Team.NanaZip",
+  "name": "NanaZip",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Giorgiotani.Peazip",
+  "name": "PeaZip",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Bandisoft.Bandizip",
+  "name": "Bandizip",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Ventoy.Ventoy",
+  "name": "Ventoy",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Balena.Etcher",
+  "name": "balenaEtcher",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Google.GoogleDrive",
+  "name": "Google Drive",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Dropbox.Dropbox",
+  "name": "Dropbox",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Mega.MEGASync",
+  "name": "MEGAsync",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Proton.ProtonVPN",
+  "name": "Proton VPN",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Proton.ProtonPass",
+  "name": "Proton Pass",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "MullvadVPN.MullvadVPN",
+  "name": "Mullvad VPN",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "WireGuard.WireGuard",
+  "name": "WireGuard",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "OpenVPNTechnologies.OpenVPN",
+  "name": "OpenVPN",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Cloudflare.Warp",
+  "name": "Cloudflare WARP",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "AgileBits.1Password",
+  "name": "1Password",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Malwarebytes.Malwarebytes",
+  "name": "Malwarebytes",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "RevoUninstaller.RevoUninstaller",
+  "name": "Revo Uninstaller",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Klocman.BulkCrapUninstaller",
+  "name": "BCUninstaller",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "AntibodySoftware.WizTree",
+  "name": "WizTree",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "JAMSoftware.TreeSize.Free",
+  "name": "TreeSize Free",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Flow-Launcher.Flow-Launcher",
+  "name": "Flow Launcher",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Rainmeter.Rainmeter",
+  "name": "Rainmeter",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "File-New-Project.EarTrumpet",
+  "name": "EarTrumpet",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Ditto.Ditto",
+  "name": "Ditto",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "CharlesMilette.TranslucentTB",
+  "name": "TranslucentTB",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "StartIsBack.StartAllBack",
+  "name": "StartAllBack",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "RamenSoftware.Windhawk",
+  "name": "Windhawk",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "QL-Win.QuickLook",
+  "name": "QuickLook",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "LocalSend.LocalSend",
+  "name": "LocalSend",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Transmission.Transmission",
+  "name": "Transmission",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "DelugeTeam.Deluge",
+  "name": "Deluge",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "AppWork.JDownloader",
+  "name": "JDownloader 2",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "SoftDeluxe.FreeDownloadManager",
+  "name": "Free Download Manager",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "CodeSector.TeraCopy",
+  "name": "TeraCopy",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "Cryptomator.Cryptomator",
+  "name": "Cryptomator",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "IDRIX.VeraCrypt",
+  "name": "VeraCrypt",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Duplicati.Duplicati",
+  "name": "Duplicati",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "flux.flux",
+  "name": "f.lux",
+  "cat": "Utilitários",
+  "oss": false
+ },
+ {
+  "id": "xanderfrangos.twinkletray",
+  "name": "Twinkle Tray",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "emoacht.Monitorian",
+  "name": "Monitorian",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Ultimaker.Cura",
+  "name": "Ultimaker Cura",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "SoftFever.OrcaSlicer",
+  "name": "OrcaSlicer",
+  "cat": "Utilitários",
+  "oss": true
+ },
+ {
+  "id": "Prusa3D.PrusaSlicer",
+  "name": "PrusaSlicer",
   "cat": "Utilitários",
   "oss": true
  },
@@ -456,6 +1404,180 @@
   "oss": false
  },
  {
+  "id": "Rem0o.FanControl",
+  "name": "Fan Control",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "LibreHardwareMonitor.LibreHardwareMonitor",
+  "name": "LibreHardwareMonitor",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "OCBase.OCCT.Personal",
+  "name": "OCCT",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "Maxon.CinebenchR23",
+  "name": "Cinebench R23",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "Geeks3D.FurMark.2",
+  "name": "FurMark 2",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "Unigine.HeavenBenchmark",
+  "name": "Heaven Benchmark",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "OpenRGB.OpenRGB",
+  "name": "OpenRGB",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "BitSum.ProcessLasso",
+  "name": "Process Lasso",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "WiresharkFoundation.Wireshark",
+  "name": "Wireshark",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "Insecure.Nmap",
+  "name": "Nmap",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "angryziber.AngryIPScanner",
+  "name": "Angry IP Scanner",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "Famatech.AdvancedIPScanner",
+  "name": "Advanced IP Scanner",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "Resplendence.LatencyMon",
+  "name": "LatencyMon",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "Resplendence.WhoCrashed",
+  "name": "WhoCrashed",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "FinalWire.AIDA64.Extreme",
+  "name": "AIDA64 Extreme",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "GlennDelahoy.SnappyDriverInstallerOrigin",
+  "name": "Snappy Driver Installer Origin",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "Orbmu2k.nvidiaProfileInspector",
+  "name": "NVIDIA Profile Inspector",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "WinsiderSS.SystemInformer",
+  "name": "System Informer",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "Logitech.GHUB",
+  "name": "Logitech G HUB",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "SteelSeries.GG",
+  "name": "SteelSeries GG",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "Corsair.iCUE.5",
+  "name": "Corsair iCUE 5",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "Intel.PresentMon.Console",
+  "name": "PresentMon (console)",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "beeradmoore.dlss-swapper",
+  "name": "DLSS Swapper",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "Intel.IntelDriverAndSupportAssistant",
+  "name": "Intel Driver & Support Assistant",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "TechPowerUp.NVCleanstall",
+  "name": "NVCleanstall",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "MHNexus.HxD",
+  "name": "HxD",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "CGSecurity.TestDisk",
+  "name": "TestDisk",
+  "cat": "Ferramentas avançadas",
+  "oss": true
+ },
+ {
+  "id": "Piriform.Recuva",
+  "name": "Recuva",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
+  "id": "Seagate.SeaTools",
+  "name": "SeaTools",
+  "cat": "Ferramentas avançadas",
+  "oss": false
+ },
+ {
   "id": "Microsoft.Sysinternals.ProcessExplorer",
   "name": "Process Explorer",
   "cat": "Ferramentas Microsoft",
@@ -482,6 +1604,96 @@
  {
   "id": "Microsoft.VCRedist.2015+.x64",
   "name": "Visual C++ Redistributable (x64)",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.Sysinternals.TCPView",
+  "name": "TCPView",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.Sysinternals.RAMMap",
+  "name": "RAMMap",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.Sysinternals.ZoomIt",
+  "name": "ZoomIt",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.Sysinternals.Suite",
+  "name": "Sysinternals Suite",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.VCRedist.2015+.x86",
+  "name": "Visual C++ 2015+ (x86)",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.VCRedist.2013.x64",
+  "name": "Visual C++ 2013 (x64)",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.VCRedist.2012.x64",
+  "name": "Visual C++ 2012 (x64)",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.VCRedist.2010.x64",
+  "name": "Visual C++ 2010 (x64)",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.DotNet.DesktopRuntime.8",
+  "name": ".NET Desktop Runtime 8",
+  "cat": "Ferramentas Microsoft",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.DotNet.DesktopRuntime.10",
+  "name": ".NET Desktop Runtime 10",
+  "cat": "Ferramentas Microsoft",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.EdgeWebView2Runtime",
+  "name": "WebView2 Runtime",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.XNARedist",
+  "name": "XNA Framework",
+  "cat": "Ferramentas Microsoft",
+  "oss": false
+ },
+ {
+  "id": "Microsoft.WSL",
+  "name": "WSL",
+  "cat": "Ferramentas Microsoft",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.Edit",
+  "name": "Microsoft Edit",
+  "cat": "Ferramentas Microsoft",
+  "oss": true
+ },
+ {
+  "id": "Microsoft.PowerBI",
+  "name": "Power BI Desktop",
   "cat": "Ferramentas Microsoft",
   "oss": false
  },
@@ -518,6 +1730,66 @@
  {
   "id": "MoonlightGameStreamingProject.Moonlight",
   "name": "Moonlight",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "Ollama.Ollama",
+  "name": "Ollama",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "ElementLabs.LMStudio",
+  "name": "LM Studio",
+  "cat": "Auto-hospedados",
+  "oss": false
+ },
+ {
+  "id": "Jellyfin.JellyfinMediaPlayer",
+  "name": "Jellyfin Media Player",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "Plex.Plexamp",
+  "name": "Plexamp",
+  "cat": "Auto-hospedados",
+  "oss": false
+ },
+ {
+  "id": "ownCloud.ownCloudDesktop",
+  "name": "ownCloud",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "Rclone.Rclone",
+  "name": "Rclone",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "restic.restic",
+  "name": "restic",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "Kopia.KopiaUI",
+  "name": "KopiaUI",
+  "cat": "Auto-hospedados",
+  "oss": true
+ },
+ {
+  "id": "ZeroTier.ZeroTierOne",
+  "name": "ZeroTier One",
+  "cat": "Auto-hospedados",
+  "oss": false
+ },
+ {
+  "id": "CaddyServer.Caddy",
+  "name": "Caddy",
   "cat": "Auto-hospedados",
   "oss": true
  }

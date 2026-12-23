@@ -710,7 +710,7 @@ const LEVEL = { essential: 'Essencial', recommended: 'Recomendado', optional: 'O
 function stateText(t) { return t.unavailable ? 'Indisponível neste PC' : t.on ? (t.source === 'app' ? 'Ativo · pelo AfinaPC' : 'Ativo · já estava ativo') : 'Inativo'; }
 async function showDetails(id) {
   const d = await api('tweaks:details', id); if (!d) return;
-  modal(d.name, el('div', {}, el('p', {}, d.desc), d.warn ? el('p', { style: { color: 'var(--warn)' } }, '⚠ ' + d.warn) : null, d.reboot ? el('p', { class: 'muted' }, 'Vale depois de reiniciar o PC.') : null,
+  modal(d.name, el('div', {}, el('p', {}, d.desc), d.warn ? el('p', { style: { color: 'var(--warn)' } }, '⚠ ' + tr(d.warn)) : null, d.reboot ? el('p', { class: 'muted' }, 'Vale depois de reiniciar o PC.') : null,
     el('div', { class: 'section-title' }, 'O que é alterado'), el('pre', { class: 'log', style: { display: 'block' } }, d.lines.join('\n'))));
 }
 async function toggleTweak(t) {
@@ -745,7 +745,7 @@ async function tweakPage(root, page, ic, title, sub, opts = {}) {
     chips.replaceChildren(...tabs.map(([id, l]) => el('button', { class: 'chip' + (tab === id ? ' on' : ''), onclick: () => { tab = id; chipRow(); render(); } }, id === 'rec' ? icon('star', 13) : null, l)));
     if (opts.groups) goalChips.replaceChildren(el('span', { class: 'lab' }, 'Objetivo:'), ...GOALS.map(([id, l, gi]) => el('button', { class: 'chip' + (goal === id ? ' on' : ''), onclick: () => { goal = goal === id ? null : id; chipRow(); render(); } }, icon(gi, 13), l)));
   }
-  const match = t => !(q && !(t.name + ' ' + t.desc).toLowerCase().includes(q)) && !(tab === 'rec' && t.level === 'optional') && !(tab === 'ativos' && !t.on) && !(GROUPS.includes(tab) && t.group !== tab) && !(goal && !t.tags.includes(goal));
+  const match = t => !(q && !(tr(t.name) + ' ' + tr(t.desc)).toLowerCase().includes(q)) && !(tab === 'rec' && t.level === 'optional') && !(tab === 'ativos' && !t.on) && !(GROUPS.includes(tab) && t.group !== tab) && !(goal && !t.tags.includes(goal));
   function tcard(t) {
     const s = sw(t.on, async b => { b.disabled = true; if (await toggleTweak(t)) { items = await api('tweaks:list', page); render(); } else b.disabled = false; }, t.unavailable);
     return card({ class: 'card hover tcard' + (t.on ? ' on' : '') },
@@ -825,7 +825,7 @@ PAGES.debloat = async root => {
         ...items.map(t => el('div', { class: 'row hl' },
           el('input', { type: 'checkbox', class: 'cb', checked: sel.has(t.id), disabled: t.on || t.unavailable, onchange: e => { e.target.checked ? sel.add(t.id) : sel.delete(t.id); } }),
           el('span', { style: { width: '120px' } }, el('span', { class: 'tag' + (t.level !== 'optional' ? ' rec' : '') }, LEVEL[t.level])),
-          el('div', { class: 'grow' }, el('b', {}, t.name), el('div', { class: 'sub' }, t.desc), t.warn ? el('div', { class: 'sub', style: { color: 'var(--warn)' } }, '⚠ ' + t.warn) : null),
+          el('div', { class: 'grow' }, el('b', {}, t.name), el('div', { class: 'sub' }, t.desc), t.warn ? el('div', { class: 'sub', style: { color: 'var(--warn)' } }, '⚠ ' + tr(t.warn)) : null),
           el('span', { class: 'small', style: { width: '150px', display: 'flex', gap: '6px', alignItems: 'center' } }, el('span', { class: 'dot ' + (t.on ? '' : t.unavailable ? 'off' : 'off') }), stateText(t)),
           el('span', { style: { width: '90px', textAlign: 'right' } }, t.on ? btn('Desfazer', 'sm', async e => { await busy(e.currentTarget, () => safe(() => api('tweaks:revert', [t.id]), 'Desfeito.')); await reload(); }, 'rotate-ccw') : el('button', { class: 'link', onclick: () => showDetails(t.id) }, 'Detalhes')))));
     };
@@ -1394,7 +1394,7 @@ PAGES.pacotes = async root => {
 PAGES.placas = async root => {
   const list = (await api('gpus:list')).slice().sort((a, b) => b.score - a.score);
   const norm = s => s.toLowerCase().replace(/nvidia|geforce|amd|radeon|intel\(r\)|intel|\(tm\)|\(r\)|graphics/g, '').replace(/[^a-z0-9]/g, '');
-  const find = name => { const n = norm(name || ''); if (!n) return null; return list.find(g => norm(g.name) === n) || list.find(g => n.includes(norm(g.name)) && norm(g.name).length > 3) || null; };
+  const find = name => { const n = norm(name || ''); if (!n) return null; return list.find(g => norm(g.name) === n) || list.filter(g => n.includes(norm(g.name)) && norm(g.name).length > 3).sort((x, y) => norm(y.name).length - norm(x.name).length)[0] || null; };
   const mine = find(([].concat((S.info && S.info.hw && S.info.hw.gpus) || [])[0] || {}).name);
   let A = mine || list.find(g => g.name === 'GeForce RTX 4060'), B = list.find(g => g.name !== A.name && g.score <= A.score) || list[1];
   const dl = el('datalist', { id: 'gpulist' }, list.map(g => el('option', { value: g.name })));

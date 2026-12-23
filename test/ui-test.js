@@ -7,7 +7,7 @@ const OUT = process.argv[2];
   const errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  await p.addInitScript({ content: fs.readFileSync('test/fixtures.js', 'utf8') + fs.readFileSync('test/mock.js', 'utf8') });
+  await p.addInitScript({ content: require('./fixtures.js') + fs.readFileSync('test/mock.js', 'utf8') });
   await p.goto('file://' + path.resolve('renderer/index.html'));
   await p.waitForTimeout(800);
   const pages = await p.evaluate(() => Object.keys(PAGES));

@@ -24,6 +24,7 @@ require('../renderer/i18n.js');
 const { en, es } = window.AFINA_I18N;
 for (const k of Object.keys(en)) if (!(k in es)) errs.push('i18n: falta em es: ' + k);
 for (const k of Object.keys(es)) if (!(k in en)) errs.push('i18n: falta em en: ' + k);
+for (const t of T.C) for (const x of [t.name, t.desc, t.warn]) if (x && !(x in en)) errs.push(`i18n: ${t.id} sem tradução: ${x.slice(0, 50)}`);
 const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/app.js'), 'utf8');
 for (const [, body] of src.matchAll(/(?<!`)\btf`([^`]*)`/g)) {
   let k = '', n = 0;

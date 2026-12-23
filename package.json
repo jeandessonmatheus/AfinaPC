@@ -8,7 +8,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "check": "node test/check.js",
+    "check": "node test/check.js && node test/engine.js",
     "dist": "electron-builder --win nsis portable"
   },
   "devDependencies": {

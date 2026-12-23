@@ -36,6 +36,10 @@
   "score": 70
  },
  {
+  "name": "GeForce RTX 5090 Laptop GPU",
+  "score": 70
+ },
+ {
   "name": "GeForce RTX 4070 Ti Super",
   "score": 66
  },
@@ -48,16 +52,28 @@
   "score": 64
  },
  {
-  "name": "GeForce RTX 3090",
-  "score": 58
+  "name": "GeForce RTX 4070 Ti",
+  "score": 60
  },
  {
-  "name": "GeForce RTX 4070 Ti",
+  "name": "GeForce RTX 5080 Laptop GPU",
+  "score": 60
+ },
+ {
+  "name": "GeForce RTX 4090 Laptop GPU",
   "score": 60
  },
  {
   "name": "GeForce RTX 5070",
   "score": 59
+ },
+ {
+  "name": "GeForce RTX 3090",
+  "score": 58
+ },
+ {
+  "name": "Radeon RX 9070 GRE",
+  "score": 58
  },
  {
   "name": "Radeon RX 6950 XT",
@@ -84,7 +100,19 @@
   "score": 52
  },
  {
+  "name": "Radeon RX 7900M",
+  "score": 52
+ },
+ {
   "name": "GeForce RTX 3080",
+  "score": 51
+ },
+ {
+  "name": "GeForce RTX 5070 Ti Laptop GPU",
+  "score": 51
+ },
+ {
+  "name": "GeForce RTX 4080 Laptop GPU",
   "score": 51
  },
  {
@@ -96,6 +124,10 @@
   "score": 49
  },
  {
+  "name": "GeForce RTX 5060 Ti",
+  "score": 45
+ },
+ {
   "name": "Radeon RX 7700 XT",
   "score": 44
  },
@@ -104,12 +136,12 @@
   "score": 43
  },
  {
-  "name": "GeForce RTX 3070 Ti",
-  "score": 42
+  "name": "Titan RTX",
+  "score": 43
  },
  {
-  "name": "GeForce RTX 5060 Ti",
-  "score": 45
+  "name": "GeForce RTX 3070 Ti",
+  "score": 42
  },
  {
   "name": "GeForce RTX 2080 Ti",
@@ -124,6 +156,10 @@
   "score": 39
  },
  {
+  "name": "GeForce RTX 3080 Ti Laptop GPU",
+  "score": 38
+ },
+ {
   "name": "GeForce RTX 3060 Ti",
   "score": 37
  },
@@ -136,8 +172,32 @@
   "score": 36
  },
  {
+  "name": "GeForce RTX 5070 Laptop GPU",
+  "score": 36
+ },
+ {
   "name": "GeForce RTX 5060",
   "score": 34
+ },
+ {
+  "name": "Radeon RX 9060",
+  "score": 34
+ },
+ {
+  "name": "GeForce RTX 3080 Laptop GPU",
+  "score": 34
+ },
+ {
+  "name": "Radeon RX 6700 XT",
+  "score": 33
+ },
+ {
+  "name": "Radeon RX 6800M",
+  "score": 33
+ },
+ {
+  "name": "Titan V",
+  "score": 33
  },
  {
   "name": "GeForce RTX 2080 Super",
@@ -148,12 +208,16 @@
   "score": 31
  },
  {
-  "name": "GeForce RTX 4060",
-  "score": 27
+  "name": "GeForce RTX 5060 Laptop GPU",
+  "score": 31
  },
  {
-  "name": "Arc B580",
-  "score": 27
+  "name": "GeForce RTX 4070 Laptop GPU",
+  "score": 31
+ },
+ {
+  "name": "GeForce RTX 3070 Ti Laptop GPU",
+  "score": 31
  },
  {
   "name": "Radeon RX 7600 XT",
@@ -164,15 +228,47 @@
   "score": 29
  },
  {
+  "name": "Radeon RX 6700",
+  "score": 29
+ },
+ {
+  "name": "Titan Xp",
+  "score": 29
+ },
+ {
+  "name": "GeForce RTX 3070 Laptop GPU",
+  "score": 29
+ },
+ {
   "name": "GeForce GTX 1080 Ti",
   "score": 28
  },
  {
-  "name": "Radeon RX 6700 XT",
-  "score": 33
+  "name": "GeForce RTX 4060",
+  "score": 27
+ },
+ {
+  "name": "Arc B580",
+  "score": 27
+ },
+ {
+  "name": "Radeon RX 7650 GRE",
+  "score": 27
+ },
+ {
+  "name": "Radeon VII",
+  "score": 27
  },
  {
   "name": "GeForce RTX 2070",
+  "score": 26
+ },
+ {
+  "name": "GeForce RTX 4060 Laptop GPU",
+  "score": 26
+ },
+ {
+  "name": "Radeon RX 6700M",
   "score": 26
  },
  {
@@ -188,16 +284,52 @@
   "score": 25
  },
  {
-  "name": "GeForce RTX 3060 12 GB",
-  "score": 24
- },
- {
   "name": "GeForce RTX 2060 Super",
   "score": 25
  },
  {
+  "name": "GeForce RTX 3060",
+  "score": 24
+ },
+ {
+  "name": "Radeon RX 5700 XT",
+  "score": 24
+ },
+ {
+  "name": "Arc B570",
+  "score": 24
+ },
+ {
+  "name": "Radeon RX 7700S",
+  "score": 24
+ },
+ {
+  "name": "Radeon RX 7600M XT",
+  "score": 24
+ },
+ {
   "name": "Radeon RX 6600 XT",
   "score": 23
+ },
+ {
+  "name": "GeForce RTX 5050",
+  "score": 23
+ },
+ {
+  "name": "GeForce RTX 2060 12 GB",
+  "score": 23
+ },
+ {
+  "name": "Arc A750",
+  "score": 23
+ },
+ {
+  "name": "GeForce GTX 1080",
+  "score": 22
+ },
+ {
+  "name": "GeForce RTX 3060 Laptop GPU",
+  "score": 22
  },
  {
   "name": "Radeon RX 6600",
@@ -208,19 +340,71 @@
   "score": 21
  },
  {
-  "name": "GeForce GTX 1080",
-  "score": 22
+  "name": "Radeon RX 5700",
+  "score": 21
  },
  {
-  "name": "GeForce RTX 3050",
-  "score": 17
+  "name": "Arc A580",
+  "score": 21
+ },
+ {
+  "name": "Radeon RX Vega 64",
+  "score": 21
+ },
+ {
+  "name": "GeForce RTX 5050 Laptop GPU",
+  "score": 21
+ },
+ {
+  "name": "Radeon RX 7600S",
+  "score": 21
+ },
+ {
+  "name": "Radeon RX 6600M",
+  "score": 21
+ },
+ {
+  "name": "GeForce RTX 3060 8 GB",
+  "score": 20
+ },
+ {
+  "name": "GeForce RTX 4050 Laptop GPU",
+  "score": 20
+ },
+ {
+  "name": "Radeon 8060S",
+  "score": 20
  },
  {
   "name": "GeForce GTX 1070 Ti",
   "score": 19
  },
  {
+  "name": "Radeon RX Vega 56",
+  "score": 18
+ },
+ {
+  "name": "GeForce RTX 3050",
+  "score": 17
+ },
+ {
   "name": "GeForce GTX 1070",
+  "score": 17
+ },
+ {
+  "name": "Radeon RX 5600 XT",
+  "score": 17
+ },
+ {
+  "name": "GeForce GTX 980 Ti",
+  "score": 17
+ },
+ {
+  "name": "GeForce GTX Titan X",
+  "score": 17
+ },
+ {
+  "name": "Radeon 8050S",
   "score": 17
  },
  {
@@ -232,24 +416,52 @@
   "score": 15
  },
  {
+  "name": "Radeon R9 Fury X",
+  "score": 15
+ },
+ {
   "name": "GeForce GTX 1660",
   "score": 14
  },
  {
-  "name": "Radeon RX 5700 XT",
-  "score": 24
- },
- {
-  "name": "Radeon RX 5700",
-  "score": 21
- },
- {
-  "name": "Radeon RX 5600 XT",
-  "score": 17
- },
- {
   "name": "Radeon RX 590",
   "score": 13
+ },
+ {
+  "name": "GeForce RTX 3050 6 GB",
+  "score": 13
+ },
+ {
+  "name": "GeForce GTX 980",
+  "score": 13
+ },
+ {
+  "name": "Radeon R9 390X",
+  "score": 13
+ },
+ {
+  "name": "GeForce RTX 3050 Ti Laptop GPU",
+  "score": 13
+ },
+ {
+  "name": "GeForce GTX 970",
+  "score": 12
+ },
+ {
+  "name": "GeForce GTX 780 Ti",
+  "score": 12
+ },
+ {
+  "name": "Radeon R9 390",
+  "score": 12
+ },
+ {
+  "name": "Radeon R9 290X",
+  "score": 12
+ },
+ {
+  "name": "GeForce RTX 3050 Laptop GPU",
+  "score": 12
  },
  {
   "name": "Radeon RX 580",
@@ -264,12 +476,16 @@
   "score": 11
  },
  {
-  "name": "GeForce GTX 1650",
-  "score": 8
+  "name": "Radeon RX 5500 XT",
+  "score": 11
  },
  {
-  "name": "GeForce GTX 1050 Ti",
-  "score": 6
+  "name": "Radeon RX 480",
+  "score": 11
+ },
+ {
+  "name": "Radeon R9 290",
+  "score": 11
  },
  {
   "name": "Radeon RX 570",
@@ -280,8 +496,100 @@
   "score": 10
  },
  {
+  "name": "GeForce GTX 1060 3 GB",
+  "score": 10
+ },
+ {
+  "name": "GeForce GTX 780",
+  "score": 10
+ },
+ {
+  "name": "Radeon RX 6500M",
+  "score": 10
+ },
+ {
+  "name": "Arc A380",
+  "score": 9
+ },
+ {
+  "name": "Radeon RX 5300",
+  "score": 9
+ },
+ {
+  "name": "Radeon RX 470",
+  "score": 9
+ },
+ {
+  "name": "Radeon 890M",
+  "score": 9
+ },
+ {
+  "name": "GeForce GTX 1650",
+  "score": 8
+ },
+ {
+  "name": "GeForce GTX 770",
+  "score": 8
+ },
+ {
+  "name": "Radeon R9 380",
+  "score": 8
+ },
+ {
+  "name": "Radeon R9 280X",
+  "score": 8
+ },
+ {
+  "name": "Radeon 880M",
+  "score": 8
+ },
+ {
+  "name": "Radeon 780M",
+  "score": 8
+ },
+ {
+  "name": "Arc 140V",
+  "score": 8
+ },
+ {
   "name": "Radeon RX 6400",
   "score": 7
+ },
+ {
+  "name": "GeForce GTX 960",
+  "score": 7
+ },
+ {
+  "name": "Arc 130V",
+  "score": 7
+ },
+ {
+  "name": "GeForce GTX 1050 Ti",
+  "score": 6
+ },
+ {
+  "name": "Arc A310",
+  "score": 6
+ },
+ {
+  "name": "GeForce GTX 1630",
+  "score": 6
+ },
+ {
+  "name": "GeForce GTX 950",
+  "score": 6
+ },
+ {
+  "name": "GeForce GTX 760",
+  "score": 6
+ },
+ {
+  "name": "Radeon 760M",
+  "score": 6
+ },
+ {
+  "name": "Radeon 680M",
+  "score": 6
  },
  {
   "name": "GeForce GTX 1050",
@@ -290,5 +598,41 @@
  {
   "name": "Radeon RX 560",
   "score": 5
+ },
+ {
+  "name": "Radeon RX 460",
+  "score": 5
+ },
+ {
+  "name": "Radeon R7 370",
+  "score": 5
+ },
+ {
+  "name": "GeForce GTX 750 Ti",
+  "score": 4
+ },
+ {
+  "name": "Radeon 660M",
+  "score": 4
+ },
+ {
+  "name": "Iris Xe",
+  "score": 4
+ },
+ {
+  "name": "GeForce GT 1030",
+  "score": 3
+ },
+ {
+  "name": "Radeon RX 550",
+  "score": 3
+ },
+ {
+  "name": "UHD Graphics 770",
+  "score": 2
+ },
+ {
+  "name": "UHD Graphics 630",
+  "score": 1
  }
 ]

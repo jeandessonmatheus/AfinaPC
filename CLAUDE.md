@@ -23,7 +23,7 @@ Teste da interface sem Windows (usa backend simulado): `node test/ui-test.js <pa
 main.js            Janela, bandeja, overlay (janela transparente click-through), atalho global, sampler, IPC
 preload.js         Ponte segura: window.afina.call(nome, ...args) e window.afina.on(evento, cb)
 src/util.js        run()/ps()/psFile() (execFile, sem shell), reg add/delete, JSON em userData, isAdmin
-src/tweaks.js      CATÁLOGO de ~70 ajustes + motor de aplicar/desfazer (guarda valores anteriores em applied.json)
+src/tweaks.js      CATÁLOGO de ~120 ajustes + motor de aplicar/desfazer (guarda valores anteriores em applied.json)
 src/handlers.js    Todas as chamadas da interface: manutenção, limpeza, RAM, inicialização, check-up, jogos,
                    winget, rede, Defender, perfis, Boost, config
 src/gamewatch.js   Decide quando a cor de um jogo entra e sai (função pura, testada em test/check.js)
@@ -53,6 +53,9 @@ add({ id, pages: ['windows'], level: 'essential'|'recommended'|'optional', group
   pc: [{ sub, set, on, off }],      // powercfg no plano ativo (AC e DC)
   custom: 'nomeEmCUSTOM', post: 'explorer'|'mouse' })
 ```
+Opcionais: `needs: ['%ProgramFiles%\\...']` (basta um existir) e `min: 22000` (build mínima); fora disso o ajuste aparece como indisponível.
+Serviço aceita `delayed: true` (volta como automático atrasado) e `cfgOff` (modo ao desfazer sem histórico).
+`test/engine.js` aplica e desfaz os ajustes num registro simulado; `npm run check` roda junto e cobra tradução EN/ES de nome, descrição e aviso.
 Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor anterior gravado; sem histórico, usa `off`.
 
 ## Sistema visual (redesign v2, "Dark Premium Gaming")
@@ -118,4 +121,3 @@ cada página. Pontos com maior chance de ajuste:
 ## Próximos passos sugeridos
 - [ ] Testar tudo em Windows 10 e 11 como administrador e corrigir o que falhar.
 - [ ] Assinatura do executável e atualização automática (electron-updater + GitHub Releases).
-- [ ] Testes automatizados do motor de ajustes com `reg.exe` simulado.

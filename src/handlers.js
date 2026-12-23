@@ -314,14 +314,14 @@ function create(ctx) {
     return T.C.filter(t => t.level !== 'optional' && !(t.group === 'IA' && t.level !== 'essential') && t.pages.some(p => OPT_PAGES.includes(p)) && !(bat && t.lap)).map(t => t.id);
   }
   const aiIds = () => T.C.filter(t => t.pages.includes('ai') && t.id !== 'ai_apps').map(t => t.id);
-  const POWER_IDS = ['win_powerplan', 'gpu_aspm', 'win_wifi_power', 'win_usb_suspend'];
+  const POWER_IDS = ['win_powerplan', 'gpu_aspm', 'win_wifi_power', 'win_usb_suspend', 'win_parking', 'win_powerthrottle'];
   async function profileIds(id) {
     const bat = await hasBattery();
     if (id === 'equilibrado') return T.C.filter(t => t.level === 'essential' && t.pages.some(p => OPT_PAGES.includes(p))).map(t => t.id);
     if (id === 'desempenho' || id === 'basic') return basicIds();
     if (id === 'jogos') {
       const b = await basicIds();
-      const extra = T.C.filter(t => t.pages.some(p => OPT_PAGES.includes(p)) && t.tags.some(x => x === 'FPS' || x === 'INPUT LAG') && !(bat && t.lap) && !['win_memcomp', 'win_nagle', 'win_fso', 'kb_altshift'].includes(t.id)).map(t => t.id);
+      const extra = T.C.filter(t => t.pages.some(p => OPT_PAGES.includes(p)) && t.tags.some(x => x === 'FPS' || x === 'INPUT LAG') && !(bat && t.lap) && !['win_parking', 'win_memcomp', 'win_nagle', 'win_fso', 'kb_altshift'].includes(t.id)).map(t => t.id);
       return [...new Set([...b, ...extra])];
     }
     if (id === 'noai') return aiIds();
