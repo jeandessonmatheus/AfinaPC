@@ -685,7 +685,7 @@ PAGES.overlay = async root => {
     el('div', { class: 'grid two' },
       card({}, cardTitle('monitor-check', 'Prévia com os números reais deste PC'), el('div', { style: { display: 'flex', justifyContent: 'center', padding: '10px 0' } }, preview),
         el('div', { class: 'small muted' }, fpsSt.exe ? 'FPS: PresentMon encontrado, a medição liga quando um jogo está em primeiro plano.' : 'FPS: precisa do PresentMon (gratuito, da Intel). Sem ele, o FPS aparece como "—".'), fpsSt.exe ? null : el('div', { style: { marginTop: '8px' } }, fpsBtn),
-        el('div', { class: 'small dim', style: { marginTop: '8px' } }, 'Temperatura da GPU: lida pelo nvidia-smi em placas NVIDIA. Temperatura da CPU: depende do sensor ACPI da placa-mãe (nem todo PC informa).')),
+        el('div', { class: 'small dim', style: { marginTop: '8px' } }, 'Temperatura da GPU: informada pelo driver da placa de vídeo. Consumo em watts: só em placas NVIDIA. Temperatura da CPU: depende do sensor ACPI da placa-mãe (nem todo PC informa).')),
       card({}, cardTitle('sliders-horizontal', 'Controle'),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Mostrar o overlay agora')), showSw),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Tecla para ligar/desligar'), el('div', { class: 'small muted' }, 'Funciona com o jogo aberto. Use uma tecla que o jogo não use.')), keyIn),
@@ -804,7 +804,7 @@ PAGES.gpu = r => tweakPage(r, 'gpu', 'circuit-board', 'GPU', 'Informações e mo
       card({}, cardTitle('circuit-board', 'Placa de vídeo'), el('dl', { class: 'kv' }, el('dt', {}, 'Modelo'), el('dd', {}, g.name || '—'), el('dt', {}, 'Driver'), el('dd', {}, g.driver || '—'), el('dt', {}, 'Tela'), el('dd', {}, g.w ? `${g.w}×${g.h} @ ${g.hz} Hz` : '—')),
         el('p', { class: 'small dim' }, 'A memória total de vídeo informada pelo Windows é imprecisa acima de 4 GB, por isso o app mostra a VRAM em uso medida em tempo real.')),
       card({}, cardTitle('activity', 'Monitoramento em tempo real'), el('div', { class: 'tiles', style: { gridTemplateColumns: 'repeat(4,1fr)' } }, tile('u', 'gauge', 'Uso'), tile('t', 'thermometer', 'Temp.'), tile('v', 'memory-stick', 'VRAM'), tile('w', 'zap', 'Consumo')), chart,
-        el('div', { class: 'small dim' }, 'Temperatura e consumo aparecem em placas NVIDIA (nvidia-smi). Uso e VRAM vêm dos contadores do Windows.')));
+        el('div', { class: 'small dim' }, 'A temperatura vem do driver da placa. O consumo aparece só em placas NVIDIA. Uso e VRAM vêm dos contadores do Windows.')));
   },
 });
 

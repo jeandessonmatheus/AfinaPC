@@ -106,6 +106,8 @@ teste de monitor, troca de tema).
 cada página. Pontos com maior chance de ajuste:
 1. `ps/display.ps1` (taxa de atualização máxima via ChangeDisplaySettingsEx) — testar com 2 monitores.
 2. `ps/sampler.ps1` — contadores CIM de GPU (`Win32_PerfFormattedData_GPUPerformanceCounters_*`) e temperatura.
+   A temperatura da GPU vem do `D3DKMTQueryAdapterInfo` (qualquer marca, sem administrador; testada na RX 7600); com `nvidia-smi`, ele tem prioridade
+   porque também dá o consumo em watts. A AMD devolve consumo 0 por essa via.
    A temperatura da CPU por `MSAcpi_ThermalZoneTemperature` não funciona em muitos PCs; avaliar um driver/biblioteca melhor.
 3. `src/fps.js` — os argumentos de linha de comando do PresentMon 2.x (`--process_name`, `--output_stdout`...) e o id
    do winget `Intel.PresentMon.Console` não foram confirmados.

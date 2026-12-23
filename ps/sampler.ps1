@@ -1,6 +1,42 @@
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type 'using System;using System.Runtime.InteropServices;public class FG{[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();[DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);}'
+# GPU temperature through the call Task Manager uses (D3DKMT): any brand with a WDDM 2.4+ driver, no admin needed
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class GpuTemp {
+  [StructLayout(LayoutKind.Sequential)] struct Adapter { public uint h; public uint luidLow; public int luidHigh; public uint sources; public int present; }
+  [StructLayout(LayoutKind.Sequential)] struct EnumArgs { public uint count; public IntPtr list; }
+  [StructLayout(LayoutKind.Sequential)] struct Query { public uint h; public int type; public IntPtr data; public uint size; }
+  [StructLayout(LayoutKind.Sequential)] struct Perf { public uint index; public ulong memHz, memMaxHz, memMaxOcHz, memBand, pcieBand; public uint fanRpm, power, temp; public byte state; }
+  [DllImport("gdi32.dll")] static extern int D3DKMTEnumAdapters2(ref EnumArgs e);
+  [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref Query q);
+  [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint h);
+  static bool Ask(uint h, int type, IntPtr data, int size) {
+    Query q = new Query(); q.h = h; q.type = type; q.data = data; q.size = (uint)size;
+    return D3DKMTQueryAdapterInfo(ref q) == 0;
+  }
+  // Celsius of the adapter with the most dedicated memory; 0 when the driver does not report it
+  public static int Read() {
+    EnumArgs e = new EnumArgs(); if (D3DKMTEnumAdapters2(ref e) != 0 || e.count == 0) return 0;
+    int step = Marshal.SizeOf(typeof(Adapter)), ps = Marshal.SizeOf(typeof(Perf)), temp = 0; long most = 0;
+    e.list = Marshal.AllocHGlobal(step * (int)e.count); IntPtr buf = Marshal.AllocHGlobal(ps);
+    try {
+      if (D3DKMTEnumAdapters2(ref e) != 0) return 0;
+      for (int i = 0; i < e.count; i++) {
+        Adapter a = (Adapter)Marshal.PtrToStructure(new IntPtr(e.list.ToInt64() + i * step), typeof(Adapter));
+        if (Ask(a.h, 3, buf, 24) && Marshal.ReadInt64(buf) > most) {
+          most = Marshal.ReadInt64(buf);
+          Marshal.StructureToPtr(new Perf(), buf, false);
+          temp = Ask(a.h, 62, buf, ps) ? (int)((Perf)Marshal.PtrToStructure(buf, typeof(Perf))).temp : 0;
+        }
+        D3DKMTCloseAdapter(ref a.h);
+      }
+    } finally { Marshal.FreeHGlobal(e.list); Marshal.FreeHGlobal(buf); }
+    return temp > 0 && temp < 1500 ? (int)Math.Round(temp / 10.0) : 0;
+  }
+}
+'@
 $nv = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 $tick = 0; $cpuT = $null; $gpuT = $null; $gpuW = $null; $disk = $null; $prev = $null; $prevAt = $null
 while ($true) {
@@ -31,9 +67,13 @@ while ($true) {
     $z = Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature | Select-Object -First 1
     if ($z) { $cpuT = [math]::Round($z.CurrentTemperature / 10 - 273.15) }
   }
-  if ($nv -and ($tick % 2 -eq 0)) {
-    $o = & nvidia-smi --query-gpu=temperature.gpu,power.draw --format=csv,noheader,nounits
-    if ($o) { $f = ([string]$o).Split(','); $gpuT = [int]$f[0].Trim(); $gpuW = [math]::Round([double]$f[1].Trim()) }
+  if ($tick % 2 -eq 0) {
+    $gpuT = $null; $gpuW = $null
+    if ($nv) {
+      $o = & nvidia-smi --query-gpu=temperature.gpu,power.draw --format=csv,noheader,nounits
+      if ($o) { $f = ([string]$o).Split(','); $gpuT = [int]$f[0].Trim(); $gpuW = [math]::Round([double]$f[1].Trim()) }
+    }
+    if (-not $gpuT) { $c = [GpuTemp]::Read(); if ($c) { $gpuT = $c } }
   }
   $fg = ''
   try {
