@@ -26,6 +26,7 @@ src/util.js        run()/ps()/psFile() (execFile, sem shell), reg add/delete, JS
 src/tweaks.js      CATÁLOGO de ~70 ajustes + motor de aplicar/desfazer (guarda valores anteriores em applied.json)
 src/handlers.js    Todas as chamadas da interface: manutenção, limpeza, RAM, inicialização, check-up, jogos,
                    winget, rede, Defender, perfis, Boost, config
+src/gamewatch.js   Decide quando a cor de um jogo entra e sai (função pura, testada em test/check.js)
 src/fps.js         FPS opcional via PresentMon (Intel). Sem ele, overlay mostra "—" no FPS
 ps/*.ps1           Scripts PowerShell (somente ASCII! o PS 5.1 lê arquivos sem BOM como ANSI)
 renderer/          index.html + app.js (todas as páginas) + styles.css; overlay.html/overlay.js
@@ -84,6 +85,10 @@ Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor a
 - Perfis Equilibrado, Desempenho, Jogos, Economia (+ Sem IA e Padrão do Windows) em `profileIds()`.
 - Históricos: `maint-history.json`, `startup-history.json`, `clean-history.json`, `appx-history.json` em userData.
 - Eventos `job:step` (etapas em tempo real) para Otimização completa, Manutenção e Instalar apps.
+- Segundo plano (`ctx.background` em handlers.js, a cada 5 s): cores por jogo entram e saem com o processo do jogo, e
+  `ramAuto` libera a RAM acima de 85%. Só o vigia aplica cor de jogo; ele nunca grava em `cfg.color`. Ao sair, o app
+  espera as cores voltarem (`before-quit`). Com algo disso ligado, fechar a janela deixa o app na bandeja.
+- `ram:close`: pede para o programa fechar (`CloseMainWindow`), nunca à força. A regra do que pode ser fechado fica em `ps/ram-list.ps1`.
 - Jogos: opção por jogo "Perfil de desempenho: Jogos" (aplica o perfil antes de abrir).
 
 ## O que foi validado e o que NÃO foi

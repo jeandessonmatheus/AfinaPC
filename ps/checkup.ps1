@@ -83,6 +83,41 @@ try {
 $lic = Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey IS NOT NULL AND Name LIKE 'Windows%'" | Select-Object -First 1
 if ($lic) { Put 'activation' ($lic.LicenseStatus -eq 1) ($(if ($lic.LicenseStatus -eq 1) { 'ok' } else { 'warn' })) '' }
 
+# Memoria: velocidade, pentes e canais
+$mem = @(Get-CimInstance Win32_PhysicalMemory)
+$n = $mem.Count
+$slow = $mem | Where-Object { $_.Speed -and $_.ConfiguredClockSpeed } | Sort-Object { $_.ConfiguredClockSpeed / $_.Speed } | Select-Object -First 1
+if ($slow) { Put 'memspeed' @{ cur = [int]$slow.ConfiguredClockSpeed; max = [int]$slow.Speed } ($(if ($slow.ConfiguredClockSpeed -lt $slow.Speed) { 'warn' } else { 'ok' })) '' } else { Put 'memspeed' $null 'info' '' }
+if ($n -ge 2) {
+  $kinds = @($mem | ForEach-Object { '{0}|{1}|{2}' -f $_.Capacity, ([string]$_.Manufacturer).Trim(), ([string]$_.PartNumber).Trim() } | Select-Object -Unique).Count
+  Put 'memkit' ($kinds -eq 1) ($(if ($kinds -eq 1) { 'ok' } else { 'warn' })) ''
+} else { Put 'memkit' $null 'info' '' }
+# The channel letter comes from the slot label (CHANNEL A, DIMM_A1); without it nothing is claimed
+$ch = @(); $known = $n -gt 0
+foreach ($m in $mem) {
+  if ("$($m.BankLabel) $($m.DeviceLocator)" -match 'CHANNEL\s*([A-H])\b|DIMM[ _]?([A-H])\d?\b') { $ch += "$($Matches[1])$($Matches[2])".ToUpper() } else { $known = $false }
+}
+$chn = @($ch | Select-Object -Unique).Count
+if ($n -eq 1) { Put 'memchan' @{ n = 1; ch = 1 } 'warn' '' }
+elseif ($known) { Put 'memchan' @{ n = $n; ch = $chn } ($(if ($chn -ge 2) { 'ok' } else { 'warn' })) '' }
+else { Put 'memchan' $null 'info' '' }
+
+# Placa de video: linhas PCIe em uso. A velocidade cai em repouso, por isso so a largura e avaliada
+$pc = Get-PnpDevice -Class Display -PresentOnly | ForEach-Object {
+  $h = @{}
+  Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_PciDevice_CurrentLinkWidth, DEVPKEY_PciDevice_MaxLinkWidth, DEVPKEY_PciDevice_MaxLinkSpeed, DEVPKEY_Device_Parent | ForEach-Object { $h[$_.KeyName] = $_.Data }
+  if ($h['DEVPKEY_PciDevice_CurrentLinkWidth'] -and $h['DEVPKEY_PciDevice_MaxLinkWidth']) {
+    # Many AMD cards have a switch of their own: the link seen here is inside the card, not the slot
+    @{ gpu = $_.FriendlyName; cur = [int]$h['DEVPKEY_PciDevice_CurrentLinkWidth']; max = [int]$h['DEVPKEY_PciDevice_MaxLinkWidth']; gen = [int]$h['DEVPKEY_PciDevice_MaxLinkSpeed']; inner = ([string]$h['DEVPKEY_Device_Parent'] -like 'PCI\VEN_1002*') }
+  }
+} | Sort-Object { $_.max } -Descending | Select-Object -First 1
+if ($pc) { Put 'pcie' $pc ($(if ($pc.cur -lt $pc.max) { 'warn' } elseif ($pc.inner) { 'info' } else { 'ok' })) '' } else { Put 'pcie' $null 'info' '' }
+
+# Virtualizacao (com o Hyper-V ligado, o campo do processador pode vir falso)
+$vf = @(Get-CimInstance Win32_Processor)[0].VirtualizationFirmwareEnabled
+$hv = (Get-CimInstance Win32_ComputerSystem).HypervisorPresent
+if ($hv -or $null -ne $vf) { Put 'virt' ([bool]($hv -or $vf)) ($(if ($hv -or $vf) { 'ok' } else { 'warn' })) '' } else { Put 'virt' $null 'info' '' }
+
 # Internet
 try {
   $pr = (New-Object Net.NetworkInformation.Ping).Send('1.1.1.1', 2500)

@@ -35,6 +35,13 @@ for (const [, body] of src.matchAll(/(?<!`)\btf`([^`]*)`/g)) {
   }
   if (!(k in en)) errs.push('i18n: frase sem tradução: ' + k);
 }
+// Cores por jogo: entra ao abrir, sai só depois de duas leituras sem o jogo, ignora leitura que falhou.
+const { step, IDLE } = require('../src/gamewatch');
+const g = c => [{ id: 'a', names: ['a.exe'], color: { bright: c } }], on = new Set(['a.exe']), off = new Set(['b.exe']);
+let gst = IDLE;
+[['abre', g(1), on, 'apply'], ['continua', g(1), on, null], ['cor editada', g(2), on, 'apply'], ['leitura falhou', g(2), null, null], ['1ª ausência', g(2), off, null],
+  ['voltou', g(2), on, null], ['1ª ausência', g(2), off, null], ['2ª ausência', g(2), off, 'restore'], ['parado', g(2), off, null], ['abre de novo', g(2), on, 'apply'], ['cor removida', [], off, 'restore']]
+  .forEach(([name, games, procs, want]) => { const r = step(gst, games, procs); gst = r.st; if (r.action !== want) errs.push(`gamewatch: ${name}: esperado ${want}, veio ${r.action}`); });
 console.log(`${T.C.length} ajustes verificados.`);
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
 console.log('Catálogo OK.');

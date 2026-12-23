@@ -52,6 +52,7 @@ let uid = 0; // ids únicos para gradientes SVG
 const S = { health: null, cfg: null, info: null, page: 'painel', cleanups: [], hist: [], lastSample: null };
 // Histórico de desempenho desta sessão (amostras reais do monitor, 1 por segundo, até 10 min)
 onEvt('sampler:data', s => { S.lastSample = s; S.hist.push({ t: Date.now(), cpu: s.cpu, gpu: s.gpu, ram: s.ram, disk: s.disk, temp: s.cpuT || s.gpuT, net: s.down === null || s.down === undefined ? null : s.down + s.up }); if (S.hist.length > 600) S.hist.shift(); });
+onEvt('ram:auto', r => toast(tf`Memória livre: ${fmtB(r.before)} → ${fmtB(r.after)}`));
 onEvt('toast', m => toast(m.msg, m.kind || ''));
 onEvt('clips:saved', () => { if (S.page === 'clipes') go('clipes'); });
 onEvt('clips:state', () => { if (S.page === 'clipes') go('clipes'); });
@@ -249,7 +250,7 @@ const TOOLS = [
   ['pacotes', 'Perda de pacotes', 'activity', 'Perda, atraso e em que ponto da rota ela começa.'],
   ['placas', 'Comparar placas', 'chart-column', 'Quanto uma placa de vídeo é mais rápida que outra.'],
   ['defia', 'Defender e IA', 'shield-check', 'Liberar o app no Defender e desligar a IA do Windows.'],
-  ['checkup', 'Check-up', 'heart-pulse', '21 verificações de saúde e segurança do PC.'],
+  ['checkup', 'Check-up', 'heart-pulse', '26 verificações de saúde e segurança do PC.'],
 ];
 // Predefinições de cor (valores próprios do AfinaPC), usadas em Cores da tela e por jogo.
 const COLOR_PRESETS = [
@@ -463,7 +464,7 @@ PAGES.manut = async root => {
   const status = el('div', { class: 'muted' }, 'Nenhuma tarefa em andamento.');
   const stepsBox = el('div', { class: 'steps' });
   const histBox = el('div', { class: 'rows' });
-  const JOBICON = { sfc: 'scan-line', dism_check: 'search', dism_scan: 'search', dism_restore: 'refresh-cw', chkdsk: 'hard-drive', dns: 'network', iprenew: 'route', netreset: 'wifi', audio: 'speaker', explorer: 'folder-open', icons: 'layout-grid', spooler: 'list-checks', wureset: 'download', trim: 'zap' };
+  const JOBICON = { sfc: 'scan-line', dism_check: 'search', dism_scan: 'search', dism_restore: 'refresh-cw', chkdsk: 'hard-drive', dns: 'network', iprenew: 'route', netreset: 'wifi', audio: 'speaker', explorer: 'folder-open', icons: 'layout-grid', spooler: 'list-checks', wureset: 'download', trim: 'zap', video: 'monitor-x', bluetooth: 'cable', store: 'app-window', devices: 'search' };
   function renderHist(h) {
     histBox.replaceChildren(...(h.length ? h.slice(0, 12).map(x => {
       const dur = x.end ? Math.max(1, Math.round((new Date(x.end) - new Date(x.at)) / 1000)) : null;
@@ -500,7 +501,7 @@ PAGES.manut = async root => {
       card({}, cardTitle('activity', 'Andamento', cancelBtn), status, stepsBox, el('details', { class: 'more' }, el('summary', {}, icon('chevron-right', 14), 'Saída completa dos comandos'), log))),
     sectionTitle('Reparos individuais'),
     el('div', { class: 'grid' }, jobs.map(j => {
-      const b = btn('Executar', 'sm', null, 'play'); b.onclick = () => runJob(j.id, j.name, b);
+      const b = btn('Executar', 'sm', null, 'play'); b.onclick = async () => { if (!j.confirm || await confirmBox(j.name, j.confirm, 'Executar')) runJob(j.id, j.name, b); };
       return card({ class: 'card hover tcard' }, el('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, el('div', { class: 'sico', style: { width: '38px', height: '38px', borderRadius: '11px', display: 'grid', placeItems: 'center', color: 'var(--accent2)', background: 'color-mix(in srgb, var(--accent) 12%, var(--panel2))' } }, icon(JOBICON[j.id] || 'wrench', 19)),
         el('div', { class: 'tags' }, j.slow ? el('span', { class: 'tag' }, icon('clock', 11), 'Demorado') : null, j.reboot ? el('span', { class: 'tag reboot' }, 'Reinicia') : null)),
       el('h4', {}, j.name), el('div', { class: 'desc' }, j.desc), el('div', { class: 'foot' }, el('span', { class: 'st' }), b));
@@ -522,17 +523,32 @@ PAGES.memoria = async root => {
     series.push(p); if (series.length > 120) series.shift();
     chart.replaceChildren(el('div', { class: 'small muted', style: { marginBottom: '6px' } }, 'Uso de RAM nesta sessão'), series.length > 1 ? spark([series], { h: 130 }) : empty('activity', 'Coletando…'));
   }
+  const closeBtn = name => {
+    const b = el('button', { class: 'btn ghost sm', 'data-tip': 'Fechar programa', 'aria-label': 'Fechar programa: ' + name }, icon('x', 15));
+    b.onclick = async () => {
+      if (!(await confirmBox(tf`Fechar ${name}?`, 'O AfinaPC pede para o programa fechar, como clicar no X. Se houver algo sem salvar, ele pode perguntar antes.', 'Fechar programa'))) return;
+      b.disabled = true;
+      const r = await safe(() => api('ram:close', name));
+      if (r === 'closed') toast(tf`${name} foi fechado.`);
+      if (r === 'background') toast(tf`${name} fechou a janela, mas continua em segundo plano.`, 'warn');
+      if (r === 'open') toast(tf`${name} continua aberto. Veja se ele está pedindo para salvar algo.`, 'warn');
+      await refreshProcs();
+    };
+    return b;
+  };
   async function refreshProcs() {
     const procs = await api('ram:procs');
     const max = Math.max(1, ...procs.map(p => p.ws));
-    list.replaceChildren(el('div', { class: 'row th' }, el('span', { class: 'grow' }, 'Programa'), el('span', { style: { width: '30%' } }, ''), el('span', { style: { width: '80px', textAlign: 'right' } }, 'Processos'), el('span', { style: { width: '100px', textAlign: 'right' } }, 'Memória')),
-      ...procs.map(p => el('div', { class: 'row hl' }, el('span', { class: 'logo', style: { background: hashColor(p.name), width: '28px', height: '28px', fontSize: '11px' } }, initials(p.name)), el('b', { class: 'grow' }, p.name), el('div', { class: 'bar', style: { width: '30%' } }, el('i', { style: { width: (100 * p.ws / max) + '%' } })), el('span', { class: 'muted', style: { width: '80px', textAlign: 'right' } }, p.count), el('b', { style: { width: '100px', textAlign: 'right' } }, fmtB(p.ws)))));
+    list.replaceChildren(el('div', { class: 'row th' }, el('span', { class: 'grow' }, 'Programa'), el('span', { style: { width: '30%' } }, ''), el('span', { style: { width: '80px', textAlign: 'right' } }, 'Processos'), el('span', { style: { width: '100px', textAlign: 'right' } }, 'Memória'), el('span', { style: { width: '34px' } })),
+      ...procs.map(p => el('div', { class: 'row hl' }, el('span', { class: 'logo', style: { background: hashColor(p.name), width: '28px', height: '28px', fontSize: '11px' } }, initials(p.name)), el('b', { class: 'grow' }, p.name), el('div', { class: 'bar', style: { width: '30%' } }, el('i', { style: { width: (100 * p.ws / max) + '%' } })), el('span', { class: 'muted', style: { width: '80px', textAlign: 'right' } }, p.count), el('b', { style: { width: '100px', textAlign: 'right' } }, fmtB(p.ws)), el('span', { style: { width: '34px' } }, p.can ? closeBtn(p.name) : null))));
     if (!procs.length) list.replaceChildren(empty('memory-stick', 'Lista disponível só no Windows.'));
   }
   const freeBtn = btn('Otimizar memória', 'primary', null, 'zap');
   freeBtn.onclick = () => busy(freeBtn, async () => { const r = await safe(() => api('ram:free')); if (r) toast(tf`Memória livre: ${fmtB(r.before)} → ${fmtB(r.after)}`); paint(await api('ram:info')); await refreshProcs(); });
   root.append(head('memory-stick', 'Memória', 'Uso da RAM agora, histórico da sessão e os programas que mais consomem. "Otimizar memória" esvazia a memória de trabalho dos processos sem fechar nada.', btn('Atualizar', '', () => go('memoria'), 'refresh-cw'), freeBtn),
     card({ style: { display: 'flex', gap: '28px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px' } }, ringBox, legend, chart),
+    card({ style: { marginBottom: '14px' } }, el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Otimizar sozinha acima de 85%'), el('div', { class: 'small muted' }, 'Confere o uso a cada 5 segundos e age no máximo uma vez a cada 10 minutos. O programa em primeiro plano, como o jogo, fica de fora. Precisa do AfinaPC aberto, mesmo que na bandeja.')),
+      sw(S.cfg.ramAuto, async b => { const c = await safe(() => api('cfg:set', { ramAuto: !S.cfg.ramAuto })); if (!c) return; S.cfg = c; b.classList.toggle('on', c.ramAuto); b.setAttribute('aria-checked', String(c.ramAuto)); b.dataset.tip = tr(c.ramAuto ? 'Desligar' : 'Ligar'); }))),
     sectionTitle('Processos que mais consomem memória'), card({ style: { padding: 0 } }, list),
     el('p', { class: 'small dim' }, 'Liberar a memória de trabalho é seguro: o Windows devolve as páginas aos programas conforme eles precisarem.'));
   paint(await api('ram:info')); await refreshProcs();
@@ -999,7 +1015,7 @@ PAGES.jogos = async root => {
         const sel = el('select', { class: 'select', style: { marginTop: '6px' }, onchange: async e => { const p = COLOR_PRESETS[Number(e.target.value)]; const r = await safe(() => api('games:color', g.id, e.target.value === '' ? null : p[2])); if (r) { g.settings = r; toast('Cores do jogo salvas.'); } } },
           el('option', { value: '', selected: !cur }, 'Não mudar as cores'),
           COLOR_PRESETS.map(([name], i) => el('option', { value: i, selected: match && COLOR_PRESETS[i] === match }, name)));
-        return el('div', { class: 'opt', style: { marginBottom: '8px', alignItems: 'flex-start' } }, el('div', { style: { width: '100%' } }, el('b', {}, 'Cores ao abrir'), el('span', { class: 'sub' }, 'Aplica uma predefinição de cor ao iniciar. Fica até você trocar ou restaurar em Cores da tela.'), sel));
+        return el('div', { class: 'opt', style: { marginBottom: '8px', alignItems: 'flex-start' } }, el('div', { style: { width: '100%' } }, el('b', {}, 'Cores durante o jogo'), el('span', { class: 'sub' }, 'Entram quando o jogo abre, mesmo fora do AfinaPC, e saem quando ele fecha. O AfinaPC precisa estar aberto, mesmo que na bandeja.'), sel));
       })(),
       g.store === 'Adicionado' ? btn('Remover da lista', 'ghost sm', async () => { await api('games:remove', g.id); document.querySelector('.modal-bg').remove(); go('jogos'); }, 'trash-2') : null));
   }
@@ -1393,6 +1409,9 @@ PAGES.checkup = async root => {
     activation: ['Ativação do Windows', '', 'app-window'], internet: ['Internet', '', 'wifi'], startup: ['Programas na inicialização', 'Muitos programas na inicialização deixam o Windows lento para ligar. Limite: 12.', 'power'],
     diskhealth: ['Saúde dos discos', '', 'hard-drive'], devices: ['Dispositivos com problema', 'Veja no Gerenciador de Dispositivos (ícone amarelo).', 'cable'], shutdowns: ['Desligamentos inesperados', 'Desligamentos sem aviso: queda de energia, travamento ou superaquecimento.', 'power'],
     crashes: ['Falhas de programas', 'Programas que fecharam com erro nos últimos 7 dias.', 'circle-x'], battery: ['Bateria', '', 'battery'],
+    memspeed: ['Velocidade da memória', 'Se estiver abaixo do que está escrito no pente, ligue o XMP ou EXPO na BIOS.', 'gauge'], memkit: ['Pentes de memória', 'Pentes de modelos ou tamanhos diferentes podem limitar a velocidade.', 'memory-stick'],
+    memchan: ['Canais de memória', 'Dois canais dão mais desempenho em jogos. Lido pelo nome dos slots.', 'memory-stick'], pcie: ['Conexão da placa de vídeo', 'Menos linhas que o máximo pode ser slot errado ou placa mal encaixada. Em algumas placas AMD o Windows só mostra a ligação interna.', 'circuit-board'],
+    virt: ['Virtualização', 'Exigida por WSL, máquinas virtuais e alguns anti-cheats. Liga na BIOS.', 'cpu'],
   };
   const yn = (v, a, b) => v === null || v === undefined ? 'Não disponível' : v ? a : b;
   const VAL = {
@@ -1402,6 +1421,8 @@ PAGES.checkup = async root => {
     tpm: v => v ? `${v.present ? 'Presente' : 'Ausente'}${v.ready ? ' e pronto' : ''}${v.man ? ' · ' + v.man : ''}` : 'Não disponível', activation: v => yn(v, 'Ativado', 'Não ativado'),
     internet: v => v === null ? 'Sem conexão' : tf`Conectado (${v} ms)`, startup: v => tf`${v} programa(s)`, diskhealth: v => v ? tf`${v.healthy} de ${v.total} saudável(is)` : '—', devices: v => v ? `${v}` : 'Nenhum',
     shutdowns: v => tf`${v} em 30 dias`, crashes: v => v ? tf`${v} em 7 dias` : 'Nenhuma em 7 dias', battery: v => v === null ? 'Sem bateria' : `${v}%`,
+    memspeed: v => v ? (v.cur < v.max ? tf`${v.cur} de ${v.max} MT/s` : `${v.cur} MT/s`) : 'Não disponível', memkit: v => yn(v, 'Todos iguais', 'Diferentes'), memchan: v => v ? tf`${v.ch} canal(is), ${v.n} pente(s)` : 'Não disponível',
+    pcie: v => v ? tf`${v.cur} de ${v.max} linhas PCIe ${v.gen}.0` : 'Não disponível', virt: v => yn(v, 'Ativado', 'Desativado'),
   };
   const box = card({ style: { padding: 0 } }, empty('heart-pulse', 'Clique em Executar check-up. Leva de 20 a 60 segundos e nada é alterado.'));
   const sumBox = el('div');

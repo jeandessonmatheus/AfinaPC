@@ -11,7 +11,7 @@ app.setName('AfinaPC');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
 let win = null, overlay = null, tray = null, sampler = null, samplerUsers = 0;
-let quitting = false;
+let quitting = false, background = null;
 const fps = new FpsMeter();
 const startHidden = process.argv.includes('--hidden');
 const APP_URL_PREFIX = 'file://';
@@ -174,10 +174,13 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.on('close', e => {
-    if (!quitting && cfgRef && cfgRef.closeToTray && (cfgRef.overlay.enabled || cfgRef.startWithWindows)) { e.preventDefault(); win.hide(); }
+    if (!quitting && cfgRef && cfgRef.closeToTray && worksInTray(cfgRef)) { e.preventDefault(); win.hide(); }
   });
   win.on('closed', () => { win = null; });
 }
+
+// O que só funciona com o app aberto: com algo disso ligado, fechar a janela deixa o app na bandeja.
+const worksInTray = c => c.overlay.enabled || c.startWithWindows || c.ramAuto || Object.values(c.gameSettings).some(g => g && g.color);
 
 function createTray() {
   const img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 });
@@ -268,8 +271,16 @@ app.whenReady().then(() => {
   registerKey();
   if (cfgRef.overlay.enabled) showOverlay(true);
   if (cfgRef.color && cfgRef.color.enabled) H['color:applySaved']().catch(() => {});
+  background = ctx.background; background.start();
 });
 
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', e => {
+  quitting = true;
+  if (!background) return;
+  // O Electron não espera promessas ao sair: segura a saída até as cores do jogo voltarem (no máximo 8 s).
+  e.preventDefault();
+  const bg = background; background = null;
+  Promise.race([bg.stop().catch(() => {}), new Promise(r => setTimeout(r, 8000))]).then(() => app.quit());
+});
 app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampler) sampler.kill(); if (clipProc) clipProc.kill(); fps.stop(); });
 app.on('window-all-closed', () => { if (quitting || !cfgRef || !cfgRef.overlay.enabled) app.quit(); });

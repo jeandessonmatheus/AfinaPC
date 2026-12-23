@@ -8,11 +8,12 @@ const os = require('os');
 const { spawn } = require('child_process');
 const U = require('./util');
 const T = require('./tweaks');
+const watch = require('./gamewatch');
 const { run, ps, psFile } = U;
 
 const DEFAULT_CFG = {
   theme: 'roxo', uiRev: 2, userName: '', userEmail: '', effects: true, restorePoint: true, closeToTray: true, startWithWindows: false,
-  games: [], gameSettings: {}, lastClean: null, lastBoost: null,
+  ramAuto: false, games: [], gameSettings: {}, lastClean: null, lastBoost: null,
   color: { enabled: false, monitors: {} },
   clips: { enabled: false, seconds: 30, fps: 30, segment: 5, key: 'Alt+F10', folder: null },
   navOrder: [], seenTour: false, lang: 'pt',
@@ -68,6 +69,10 @@ function create(ctx) {
     spooler: { name: 'Limpar a fila de impressão', desc: 'Para o spooler, apaga trabalhos travados e liga o serviço de novo.', cmd: 'net stop spooler & del /q /f /s "%systemroot%\\System32\\spool\\PRINTERS\\*" & net start spooler' },
     wureset: { name: 'Reiniciar o Windows Update', desc: 'Renomeia as pastas de cache do Windows Update e reinicia os serviços, quando as atualizações travam.', cmd: 'net stop wuauserv & net stop bits & net stop cryptsvc & ren "%systemroot%\\SoftwareDistribution" SoftwareDistribution.bak & ren "%systemroot%\\System32\\catroot2" catroot2.bak & net start cryptsvc & net start bits & net start wuauserv' },
     trim: { name: 'Otimizar o SSD (TRIM)', desc: 'Envia o comando TRIM ao disco C:. Seguro; em HD mecânico não faz nada.', cmd: 'powershell -NoProfile -Command "Optimize-Volume -DriveLetter C -ReTrim -Verbose"' },
+    video: { name: 'Reiniciar o driver de vídeo', desc: 'Usa o atalho do próprio Windows (Win+Ctrl+Shift+B). Resolve tela preta ou congelada sem fechar os programas.', file: 'fix-video.ps1', confirm: 'A tela pisca por alguns segundos. Se houver um jogo aberto, ele pode travar ou fechar: salve antes.' },
+    bluetooth: { name: 'Reiniciar o Bluetooth', desc: 'Reinicia o serviço do Windows. Resolve fone, controle ou teclado que não conecta.', file: 'fix-bluetooth.ps1', confirm: 'Os aparelhos Bluetooth desconectam por alguns segundos, inclusive mouse e teclado sem fio.' },
+    store: { name: 'Reparar a Microsoft Store e o menu Iniciar', desc: 'Registra de novo os dois na sua conta, quando não abrem. Nada é desinstalado.', file: 'fix-store.ps1', confirm: 'A Store e o menu Iniciar fecham durante o reparo e voltam em seguida.' },
+    devices: { name: 'Procurar novos aparelhos', desc: 'Faz o Windows detectar de novo pendrives, monitores e webcams que não aparecem.', cmd: 'pnputil /scan-devices' },
   };
   let activeChild = null, cancelled = false;
 
@@ -104,7 +109,7 @@ function create(ctx) {
       steps.push({ label: 'Criando ponto de restauração', fn: async () => { const r = await T.restorePoint('Revisão semanal'); emit('weekly', r.ok ? 'Ponto criado.\n' : 'Aviso: ' + r.msg + '\n'); } });
       for (const j of ['sfc', 'dism_restore', 'chkdsk', 'dns', 'trim']) steps.push({ label: JOBS[j].name, cmd: JOBS[j].cmd });
       steps.push({ label: 'Limpando arquivos temporários', fn: async () => { const r = await cleanRun(['tmpuser', 'tmpwin']); emit('weekly', `Liberado: ${fmtBytes(r.freed)}\n`); } });
-    } else if (JOBS[id]) steps.push({ label: JOBS[id].name, cmd: JOBS[id].cmd });
+    } else if (JOBS[id]) steps.push({ label: JOBS[id].name, cmd: JOBS[id].cmd, file: JOBS[id].file });
     else throw new Error('Tarefa desconhecida.');
     let ok = true;
     const started = new Date().toISOString();
@@ -115,7 +120,7 @@ function create(ctx) {
       emit(id, `\n=== ${i + 1}/${steps.length}: ${s.label} ===\n`);
       send('job:step', { job: id, index: i, total: steps.length, label: s.label, state: 'run' });
       let code = 0;
-      if (s.fn) { try { await s.fn(); } catch (e) { code = 1; emit(id, 'Erro: ' + e.message + '\n'); } } else { code = await streamCmd(id, s.cmd); if (code !== 0) emit(id, `(terminou com código ${code})\n`); }
+      if (s.fn) { try { await s.fn(); } catch (e) { code = 1; emit(id, 'Erro: ' + e.message + '\n'); } } else { code = await (s.file ? streamProc(id, 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', U.psPath(s.file)]) : streamCmd(id, s.cmd)); if (code !== 0) emit(id, `(terminou com código ${code})\n`); }
       stepRes.push({ label: s.label, code });
       send('job:step', { job: id, index: i, total: steps.length, label: s.label, state: code === 0 ? 'done' : 'fail' });
     }
@@ -216,8 +221,17 @@ function create(ctx) {
 
   // ───────────── RAM ─────────────
   function ramInfo() { const t = os.totalmem(), f = os.freemem(); return { total: t, free: f, used: t - f }; }
-  async function ramFree() { const x = await psFile('free-ram.ps1'); return U.parseJson(x, { before: 0, after: 0 }); }
-  async function ramProcs() { const x = await psFile('ram-list.ps1'); return [].concat(U.parseJson(x, []) || []); }
+  async function ramFree(auto) { const x = await psFile('free-ram.ps1', auto === true ? ['-Auto'] : []); return U.parseJson(x, { before: 0, after: 0 }); }
+  const selfName = path.basename(ctx.exePath || process.execPath, '.exe');
+  async function ramProcs() { const x = await psFile('ram-list.ps1', ['-Self', selfName]); return [].concat(U.parseJson(x, []) || []); }
+  // Pede para o programa fechar (como clicar no X); quem decide o que pode ser fechado é o script.
+  async function ramClose(name) {
+    if (typeof name !== 'string' || !name || name.length > 120 || name.startsWith('-')) throw new Error('Programa inválido.');
+    const r = U.parseJson(await psFile('ram-list.ps1', ['-Self', selfName, '-Close', name]), null);
+    if (!r) throw new Error('Não foi possível fechar o programa.');
+    if (r.state === 'denied') throw new Error('Este programa já fechou ou não pode ser fechado por aqui.');
+    return r.state;
+  }
 
   // ───────────── Inicialização ─────────────
   async function startupList() { const x = await psFile('startup-list.ps1'); return [].concat(U.parseJson(x, []) || []); }
@@ -394,20 +408,29 @@ function create(ctx) {
   }
 
   // ───────────── Jogos ─────────────
-  async function exeGuess(dir) {
-    let best = null;
+  // Executáveis do jogo, do maior para o menor. Jogos em Unreal guardam o .exe em Jogo\Binaries\Win64.
+  async function gameExes(dir) {
+    const found = [];
     async function scan(d, depth) {
       let ents = []; try { ents = await fsp.readdir(d, { withFileTypes: true }); } catch { return; }
       for (const e of ents) {
         const p = path.join(d, e.name);
-        if (e.isDirectory() && depth < 2) await scan(p, depth + 1);
-        else if (e.isFile() && /\.exe$/i.test(e.name) && !/unins|crash|redist|setup|installer|eac|battleye|vc_?redist|dxsetup|helper/i.test(e.name)) {
-          try { const s = await fsp.stat(p); if (!best || s.size > best.size) best = { p, size: s.size }; } catch { /* ignora */ }
+        if (e.isDirectory() && depth < 4) await scan(p, depth + 1);
+        else if (e.isFile() && /\.exe$/i.test(e.name) && !/unins|crash|^crs-|redist|setup|installer|eac|battleye|vc_?redist|dxsetup|helper/i.test(e.name)) {
+          try { found.push({ p, size: (await fsp.stat(p)).size }); } catch { /* ignora */ }
         }
       }
     }
     await scan(dir, 0);
-    return best && best.p;
+    return found.sort((x, y) => y.size - x.size).map(x => x.p);
+  }
+  const exeGuess = async dir => (await gameExes(dir))[0] || null;
+  // Nomes de processo que indicam que o jogo está aberto (launchers não contam).
+  async function gameNames(g) {
+    const exes = g.launch.type === 'exe' ? [g.exe] : [g.exe, ...await gameExes(g.dir)].filter(Boolean);
+    const names = [...new Set(exes.map(e => path.basename(e).toLowerCase()))];
+    const game = names.filter(n => !/launcher|server|config/.test(n));
+    return game.length ? game : names;
   }
   async function detectGames() {
     const games = [];
@@ -487,6 +510,7 @@ function create(ctx) {
     return s;
   }
   async function gameColor(id, color) {
+    if (color && !(await gameNames(await resolveGame(id))).length) throw new Error('Não encontrei o executável deste jogo. Use "Adicionar jogo (.exe)".');
     const cfg = getCfg();
     const s = { ...(cfg.gameSettings[id] || {}), color: color ? sanitizeColor(color) : null };
     setCfg({ gameSettings: { ...cfg.gameSettings, [id]: s } });
@@ -494,7 +518,6 @@ function create(ctx) {
   }
   async function gamePlay(id) {
     const g = await resolveGame(id); const cfg = getCfg(); const s = cfg.gameSettings[id] || {};
-    if (s.color) await colorApplyAll(s.color);
     if (s.profile) {
       const ids = await profileIds('jogos');
       const st = await T.readStates(ids.map(i => T.byId[i]));
@@ -594,6 +617,52 @@ function create(ctx) {
     return true;
   }
   async function colorApplyAll(s) { s = sanitizeColor(s); for (const m of await colorMonitors()) await colorRun(m.dev, s); }
+  // Volta cada tela para a cor salva em Cores da tela, ou para o normal, sem mexer na configuração.
+  async function colorRestore() {
+    const c = getCfg().color || {};
+    for (const m of await colorMonitors()) await colorRun(m.dev, sanitizeColor(c.enabled ? (c.monitors || {})[m.dev] : null));
+  }
+
+  // ───────────── Segundo plano: cores por jogo e RAM automática ─────────────
+  const TICK = 5000, RAM_LIMIT = 0.85, RAM_WAIT = 10 * 60000, NAMES_TTL = 10 * 60000;
+  let bgTimer = null, bgStop = false, bgJob = Promise.resolve(), gameSt = watch.IDLE, namesKey = '', namesAt = 0, namesById = {}, ramAt = 0;
+  async function coloredGames() {
+    const gs = getCfg().gameSettings; const ids = Object.keys(gs).filter(id => gs[id] && gs[id].color);
+    const key = ids.join('|');
+    if (ids.length && (key !== namesKey || Date.now() - namesAt > NAMES_TTL)) {
+      const next = {};
+      for (const g of await gamesList()) if (ids.includes(g.id)) next[g.id] = await gameNames(g);
+      namesById = next; namesKey = key; namesAt = Date.now();
+    }
+    return ids.filter(id => namesById[id]).map(id => ({ id, names: namesById[id], color: gs[id].color }));
+  }
+  async function runningNames() {
+    const x = await run('tasklist', ['/fo', 'csv', '/nh'], { timeout: 15000 });
+    const names = [...x.stdout.matchAll(/^"([^"]+)"/gm)].map(m => m[1].toLowerCase());
+    return x.code === 0 && names.length ? new Set(names) : null;
+  }
+  async function bgTick() {
+    const games = await coloredGames();
+    if (games.length || gameSt.id) {
+      const r = watch.step(gameSt, games, games.length ? await runningNames() : new Set());
+      if (bgStop) return;
+      gameSt = r.st;
+      if (r.action === 'apply') await colorApplyAll(r.color);
+      if (r.action === 'restore') await colorRestore();
+    }
+    if (getCfg().ramAuto && 1 - os.freemem() / os.totalmem() > RAM_LIMIT && Date.now() - ramAt > RAM_WAIT) {
+      ramAt = Date.now();
+      send('ram:auto', await ramFree(true));
+    }
+  }
+  function bgLoop() {
+    bgTimer = setTimeout(() => { bgJob = bgTick().catch(() => {}).then(() => { if (!bgStop) bgLoop(); }); }, TICK);
+  }
+  ctx.background = {
+    start() { if (U.isWin) bgLoop(); },
+    // Ao sair do app com um jogo aberto, devolve as cores da tela.
+    async stop() { bgStop = true; clearTimeout(bgTimer); await bgJob; if (gameSt.id) { gameSt = watch.IDLE; await colorRestore(); } },
+  };
 
   // ───────────── Início com o Windows ─────────────
   async function setAutostart(on) {
@@ -653,12 +722,12 @@ function create(ctx) {
       const l = U.readJson('profiles.json', []).filter(p => p.name !== name); l.push({ name, ids }); U.writeJson('profiles.json', l); return l;
     },
     'boost:run': o => boostRun(o),
-    'maint:jobs': () => Object.entries(JOBS).map(([id, j]) => ({ id, name: j.name, desc: j.desc, slow: !!j.slow, reboot: !!j.reboot })),
+    'maint:jobs': () => Object.entries(JOBS).map(([id, j]) => ({ id, name: j.name, desc: j.desc, slow: !!j.slow, reboot: !!j.reboot, confirm: j.confirm || null })),
     'maint:run': id => maintRun(String(id)),
     'maint:cancel': () => { maintCancel(); return true; },
     'clean:scan': cleanScan,
     'clean:run': ids => cleanRun((ids || []).filter(i => CLEAN.find(c => c.id === i))),
-    'ram:info': ramInfo, 'ram:free': ramFree, 'ram:procs': ramProcs,
+    'ram:info': ramInfo, 'ram:free': () => ramFree(), 'ram:procs': ramProcs, 'ram:close': n => ramClose(n),
     'startup:list': startupList, 'startup:toggle': (l, n, e) => startupToggle(l, n, e),
     'startup:history': () => U.readJson('startup-history.json', []),
     'maint:history': () => U.readJson('maint-history.json', []),
