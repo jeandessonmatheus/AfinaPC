@@ -53,11 +53,20 @@ add({ id, pages: ['windows'], level: 'essential'|'recommended'|'optional', group
 ```
 Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor anterior gravado; sem histórico, usa `off`.
 
-## Sistema visual (redesign v1.1)
+## Sistema visual (redesign v2, "Dark Premium Gaming")
 
-- Tema padrão **rosa** (escuro) e **rosa-claro**, com os tokens em `renderer/styles.css` (`:root`). Paleta oficial:
-  fundo `#11111B`, secundário `#211A30`, cards `#1B1B29`, rosa `#F052A2`, rosa suave `#E8A5CE`, texto `#FFFFFF`,
-  texto secundário `#A8A3B8`, bordas `#343044`. Temas extras: esmeralda, grafite, claro.
+- Tema padrão **roxo** (escuro) e **roxo-claro**; os tokens ficam em `renderer/styles.css` (`:root`). Paleta oficial:
+  fundo `#080817`, secundário `#0D0D20`, roxo `#7100FF`/`#A020F0`, azul `#00C8FF`, verde `#00D878`, laranja `#FF9D24`,
+  texto `#F5F5FF`, texto secundário `#9292AA`. Temas extras: rosa, rosa-claro, esmeralda, grafite, claro.
+  `getCfg()` migra uma única vez quem tinha o rosa de fábrica (`uiRev`).
+- Cor por métrica: `--c-ram/cpu/gpu/disk/temp/net`. Ilustrações próprias (logo, foguete, chip, torre) em `renderer/art.js`.
+- Menu de 10 itens (`NAV` em app.js); as demais páginas são subabas (`#subnav`, `navOf()`). Página nova precisa entrar no `NAV`.
+- Janela sem moldura (`titleBarStyle: hidden` + `titleBarOverlay`): os 34 px do topo (`--bar`) arrastam a janela.
+  Botão que ficar nessa faixa precisa de `-webkit-app-region: no-drag`.
+- Capas de jogos: `games:cover` lê a imagem que a Steam já guarda no PC; sem ela, tile em gradiente com a inicial.
+- Textos: escreva em português e inclua a frase em EN e ES em `renderer/i18n.js`. Com valores, use tf`...`
+  (chave com `{0}`, `{1}`); `npm run check` acusa frase `tf` sem tradução.
+- Não há plano pago, conta nem login: nome e e-mail do perfil são opcionais e ficam só em config.json.
 - Ícones **Lucide** embutidos em `renderer/icons.js` (gerado do pacote `lucide-static`, licença ISC). Use `icon('nome', tamanho)`.
   Para incluir um ícone novo, copie o conteúdo interno do SVG do pacote para o objeto `window.LUCIDE`.
 - Fonte **Inter** local em `renderer/fonts/` (OFL). Sem CDN: a CSP bloqueia recursos externos.
@@ -99,6 +108,5 @@ cada página. Pontos com maior chance de ajuste:
 - [ ] **Clipes** (gravar os últimos segundos do jogo): não implementado. Ideia: baixar FFmpeg sob demanda (com hash
       conferido), capturar com `ddagrab`/`gdigrab` em segmentos rotativos e juntar no atalho. Enquanto isso, a página
       Instalar apps oferece OBS Studio (tem "replay buffer").
-- [ ] Idiomas (inglês/espanhol): extrair textos do app.js para um dicionário.
 - [ ] Assinatura do executável e atualização automática (electron-updater + GitHub Releases).
 - [ ] Testes automatizados do motor de ajustes com `reg.exe` simulado.

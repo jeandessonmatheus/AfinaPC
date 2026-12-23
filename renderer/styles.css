@@ -329,6 +329,8 @@ input[type="range"].slider { width: 100%; accent-color: var(--accent); height: 2
 [data-mode="light"] { color-scheme: light; }
 .row.th > span:not(.grow) { flex-shrink: 0; }
 .tiles[style*="repeat(4"] .tile { padding: 12px; } .tiles[style*="repeat(4"] .tile .v { font-size: 20px; }
-@media (max-width: 1499px) { .metric .wave { height: 48px; } }
+@media (max-width: 1499px) { .metric .wave { height: 48px; } .tip p { font-size: 12.5px; line-height: 1.45; } .main { padding-bottom: 10px; } }
 .stat { display: flex; gap: 14px; align-items: center; } .stat .body { flex: 1; min-width: 0; } .stat .sico { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; flex: none; color: var(--accent2); background: color-mix(in srgb, var(--accent) 13%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); }
 .pad .lucide { margin: 0 auto 6px; }
+/* Com a capa real, o nome já está na arte: só aparece ao passar o mouse ou focar. */
+.cv[style*="data:image"] + .cn { opacity: 0; transition: opacity .18s; } .cover:is(:hover, :focus-visible) .cn { opacity: 1; }
