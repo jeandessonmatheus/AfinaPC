@@ -734,6 +734,10 @@ const dxFlag = name => ({
   async revert(p) { await dxWrite(name, p ? p.prev : null); },
 });
 
+// Comando recusado vira erro: quem desfaz precisa saber que não deu certo.
+const sure = x => { if (x.code !== 0) throw new Error((x.stderr || x.stdout).trim() || 'falhou'); return x; };
+const NAGLE_KEYS = "Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces'";
+
 const CUSTOM = {
   windowed: dxFlag('SwapEffectUpgradeEnable'),
   vrr: dxFlag('VRROptimizeEnable'),
@@ -743,7 +747,7 @@ const CUSTOM = {
       const m = x.stdout.match(/0x([0-9a-f]+)/i); return m ? parseInt(m[1], 16) === 0 : null;
     },
     async apply() { const x = await run('powercfg', ['/hibernate', 'off']); if (x.code !== 0) throw new Error((x.stderr || x.stdout).trim() || 'falhou'); },
-    async revert() { await run('powercfg', ['/hibernate', 'on']); },
+    async revert() { sure(await run('powercfg', ['/hibernate', 'on'])); },
   },
   powerplan: {
     async check() { const x = await run('powercfg', ['/getactivescheme']); if (x.code !== 0) return null; return /AfinaPC/i.test(x.stdout); },
@@ -759,7 +763,7 @@ const CUSTOM = {
       return { prev, mine: g };
     },
     async revert(prev) {
-      await run('powercfg', ['/setactive', (prev && prev.prev) || '381b4222-f694-41f0-9685-ff5bb260df2e']);
+      sure(await run('powercfg', ['/setactive', (prev && prev.prev) || '381b4222-f694-41f0-9685-ff5bb260df2e']));
       const l = await run('powercfg', ['/list']);
       for (const line of l.stdout.split(/\r?\n/)) if (/AfinaPC/i.test(line)) { const g = (line.match(GUID) || [])[0]; if (g) await run('powercfg', ['/delete', g]); }
     },
@@ -767,7 +771,7 @@ const CUSTOM = {
   mmagent: {
     async check() { const x = await ps('(Get-MMAgent).MemoryCompression'); if (x.code !== 0) return null; return /false/i.test(x.stdout); },
     async apply() { const x = await ps('Disable-MMAgent -MemoryCompression'); if (x.code !== 0) throw new Error(x.stderr.trim() || 'falhou'); },
-    async revert() { await ps('Enable-MMAgent -MemoryCompression'); },
+    async revert() { sure(await ps('Enable-MMAgent -MemoryCompression')); },
   },
   nagle: {
     async check() {
@@ -775,11 +779,13 @@ const CUSTOM = {
       if (x.code !== 0) return null; return x.stdout.trim() === '1';
     },
     async apply() {
-      const x = await ps("$b='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces';Get-ChildItem $b | ForEach-Object { $p=Get-ItemProperty $_.PSPath; if($p.DhcpIPAddress -or $p.IPAddress){ New-ItemProperty -Path $_.PSPath -Name TcpAckFrequency -Value 1 -PropertyType DWord -Force | Out-Null; New-ItemProperty -Path $_.PSPath -Name TCPNoDelay -Value 1 -PropertyType DWord -Force | Out-Null } }");
-      if (x.code !== 0) throw new Error(x.stderr.trim() || 'falhou');
+      const x = await ps(`$r=@();${NAGLE_KEYS} | ForEach-Object { $p=Get-ItemProperty $_.PSPath; if($p.DhcpIPAddress -or $p.IPAddress){ $r+=@{i=$_.PSChildName;v=@($p.TcpAckFrequency,$p.TCPNoDelay)}; New-ItemProperty -Path $_.PSPath -Name TcpAckFrequency -Value 1 -PropertyType DWord -Force | Out-Null; New-ItemProperty -Path $_.PSPath -Name TCPNoDelay -Value 1 -PropertyType DWord -Force | Out-Null } }; ConvertTo-Json -Compress -Depth 3 -InputObject $r`);
+      sure(x); return { prev: U.parseJson(x, []) || [] };
     },
-    async revert() {
-      await ps("$ErrorActionPreference='SilentlyContinue';$b='HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces';Get-ChildItem $b | ForEach-Object { Remove-ItemProperty -Path $_.PSPath -Name TcpAckFrequency; Remove-ItemProperty -Path $_.PSPath -Name TCPNoDelay }");
+    async revert(p) {
+      const num = v => Number.isInteger(v) ? String(v) : '$null';
+      const old = ((p && p.prev) || []).map(o => `'${U.psq(o.i)}'=@(${num(o.v[0])},${num(o.v[1])})`).join(';');
+      sure(await ps(`$old=@{${old}};${NAGLE_KEYS} | ForEach-Object { $k=$_; $n=0; foreach($name in 'TcpAckFrequency','TCPNoDelay'){ $v=$null; if($old[$k.PSChildName]){ $v=$old[$k.PSChildName][$n] }; $n++; if($null -ne $v){ New-ItemProperty -Path $k.PSPath -Name $name -Value $v -PropertyType DWord -Force | Out-Null } elseif($k.GetValueNames() -contains $name){ Remove-ItemProperty -Path $k.PSPath -Name $name } } }`));
     },
   },
   refresh: {
@@ -795,13 +801,19 @@ const CUSTOM = {
       for (const m of l) { prev.push({ dev: m.dev, hz: m.cur }); if (m.cur < m.max) await psFile('display.ps1', ['-Action', 'set', '-Dev', m.dev, '-Hz', String(m.max)]); }
       return { prev };
     },
-    async revert(p) { for (const m of ((p && p.prev) || [])) await psFile('display.ps1', ['-Action', 'set', '-Dev', m.dev, '-Hz', String(m.hz)]); },
+    async revert(p) {
+      const here = new Set([].concat(U.parseJson(sure(await psFile('display.ps1', ['-Action', 'info'])), []) || []).map(m => m.dev)); // tela desconectada não conta
+      for (const m of ((p && p.prev) || []).filter(m => here.has(m.dev))) {
+        const x = sure(await psFile('display.ps1', ['-Action', 'set', '-Dev', m.dev, '-Hz', String(m.hz)]));
+        if (!['0', '1'].includes(x.stdout.trim())) throw new Error('O Windows recusou a mudança.'); // 0: feito, 1: vale ao reiniciar
+      }
+    },
   },
   classicmenu: {
     key: 'HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}',
     async check() { return U.regKeyExists(this.key + '\\InprocServer32'); },
     async apply() { const x = await U.regAdd(this.key + '\\InprocServer32', '', 'REG_SZ', ''); if (x.code !== 0) throw new Error(x.stderr.trim()); },
-    async revert() { await run('reg', ['delete', this.key, '/f']); },
+    async revert() { if (await U.regKeyExists(this.key)) sure(await run('reg', ['delete', this.key, '/f'])); },
   },
   recallfeature: {
     async check() {
@@ -809,7 +821,7 @@ const CUSTOM = {
       if (x.code !== 0 || /NA/.test(x.stdout)) return null; return x.stdout.trim() === '1';
     },
     async apply() { const x = await ps('Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart | Out-Null'); if (x.code !== 0) throw new Error(x.stderr.trim() || 'falhou'); },
-    async revert() { await ps('Enable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart | Out-Null'); },
+    async revert() { sure(await ps('Enable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart | Out-Null')); },
   },
   copilotapps: {
     async check() { const x = await ps("(Get-AppxPackage -AllUsers | Where-Object { $_.Name -match 'Microsoft.Copilot|Windows.Ai.Copilot' } | Measure-Object).Count"); if (x.code !== 0) return null; return x.stdout.trim() === '0'; },
@@ -920,6 +932,7 @@ async function applyOne(t) {
   for (const x of t.tasks) prev.tasks[x.p + x.n] = snap.tasks[x.p + x.n];
   for (const p of t.pc) prev.pc.push(await readPc(p));
   // Guarda os valores originais antes de mexer. Se o ajuste já está no histórico, os valores de lá é que são os originais.
+  if (prev.pc.some(v => !v)) throw new Error('Não foi possível ler os ajustes atuais do Windows. Nada foi alterado.');
   const h = hist(), old = h[t.id];
   h[t.id] = { at: new Date().toISOString(), prev: (old && old.prev) || prev }; saveHist(h);
   const errs = [];
@@ -940,10 +953,11 @@ async function applyOne(t) {
   }
   if (t.pc.length) await run('powercfg', ['/setactive', 'SCHEME_CURRENT']);
   if (t.custom) {
-    try { const c = (await CUSTOM[t.custom].apply()) || null; if (!old) { prev.custom = c; saveHist({ ...hist(), [t.id]: h[t.id] }); } } catch (e) { errs.push(e.message); }
+    try { const c = (await CUSTOM[t.custom].apply()) || null; if (c && !h[t.id].prev.custom) { h[t.id].prev.custom = c; saveHist({ ...hist(), [t.id]: h[t.id] }); } } catch (e) { errs.push(e.message); }
   }
   if (t.post) await POST[t.post](true);
-  const st = await readStates([t]);
+  let st;
+  try { st = await readStates([t]); } catch { return { id: t.id, ok: false, error: 'O ajuste foi aplicado, mas não deu para confirmar. Dá para desfazer em Restauração.' }; }
   if (!st[t.id].on) {
     return { id: t.id, ok: false, error: errs.length ? errs.join('; ') : 'O Windows não confirmou a mudança (pode estar bloqueada por política ou pelo antivírus).' };
   }
@@ -974,13 +988,16 @@ async function revertOne(t) {
   }
   for (const x of t.tasks) {
     const ps0 = p && p.tasks[x.p + x.n];
-    if (ps0 === 'Disabled') continue;
-    await ps(`Enable-ScheduledTask -TaskPath '${U.psq(x.p)}' -TaskName '${U.psq(x.n)}' -ErrorAction SilentlyContinue | Out-Null`);
+    if (ps0 === 'Disabled' || (p && ps0 == null)) continue; // já estava desligada, ou não existe neste PC
+    const y = await ps(`if(Get-ScheduledTask -TaskPath '${U.psq(x.p)}' -TaskName '${U.psq(x.n)}' -ErrorAction SilentlyContinue){ Enable-ScheduledTask -TaskPath '${U.psq(x.p)}' -TaskName '${U.psq(x.n)}' | Out-Null }`);
+    if (y.code !== 0) fail(x.n, y);
   }
   for (let i = 0; i < t.pc.length; i++) {
     const c = t.pc[i]; const pv = p && p.pc[i];
-    await run('powercfg', ['/setacvalueindex', 'SCHEME_CURRENT', c.sub, c.set, String(pv ? pv.ac : c.off)]);
-    await run('powercfg', ['/setdcvalueindex', 'SCHEME_CURRENT', c.sub, c.set, String(pv ? pv.dc : c.off)]);
+    for (const [way, v] of [['/setacvalueindex', pv ? pv.ac : c.off], ['/setdcvalueindex', pv ? pv.dc : c.off]]) {
+      const x = await run('powercfg', [way, 'SCHEME_CURRENT', c.sub, c.set, String(v)]);
+      if (x.code !== 0) fail(t.name, x);
+    }
   }
   if (t.pc.length) await run('powercfg', ['/setactive', 'SCHEME_CURRENT']);
   if (t.custom) { try { await CUSTOM[t.custom].revert(p && p.custom); } catch (e) { errs.push(e.message); } }

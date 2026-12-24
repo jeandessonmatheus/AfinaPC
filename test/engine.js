@@ -6,7 +6,12 @@ const reg = {}, svc = {}, pwr = {}, key = (k, n) => k + '|' + n, ok = (stdout = 
 U.setDataDir(fs.mkdtempSync(path.join(os.tmpdir(), 'afinapc-test-')));
 U.regAdd = async (k, n, t, v) => { reg[key(k, n)] = t === 'REG_DWORD' ? Number(v) : String(v); return ok(); };
 U.regDel = async (k, n) => { delete reg[key(k, n)]; return ok(); };
+let plan = '381b4222-f694-41f0-9685-ff5bb260df2e';
+const saveNone = () => U.writeJson('applied.json', {});
+let taskOn = false, refuse = null; // recusa os comandos que casarem, como o Windows sem permissão
+const no = { code: 1, stdout: '', stderr: 'Acesso negado.' };
 U.run = async (cmd, a) => {
+  if (refuse && refuse.test([cmd, ...a].join(' '))) return no;
   if (cmd === 'reg' && a[0] === 'query') {
     const v = reg[key(a[1], a[3])]; if (v === undefined) return { code: 1, stdout: '', stderr: '' };
     return ok(typeof v === 'number' ? `    ${a[3]}    REG_DWORD    0x${v.toString(16)}\r\n` : `    ${a[3]}    REG_SZ    ${v}\r\n`);
@@ -15,15 +20,18 @@ U.run = async (cmd, a) => {
   if (cmd === 'powercfg' && a[0] === '/hibernate') reg[key('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power', 'HibernateEnabled')] = a[1] === 'on' ? 1 : 0;
   if (cmd === 'powercfg' && /^\/set[ad]cvalueindex$/.test(a[0])) (pwr[a[3]] ??= [10, 10])[a[0][4] === 'a' ? 0 : 1] = Number(a[4]);
   if (cmd === 'powercfg' && a[0] === '/qh') return ok((pwr[a[3]] ??= [10, 10]).map(v => '0x' + v.toString(16).padStart(8, '0')).join('\r\n'));
+  if (cmd === 'powercfg' && a[0] === '/getactivescheme') return ok(`GUID: ${plan}  (Meu plano)`);
+  if (cmd === 'powercfg' && a[0] === '/duplicatescheme') return ok('GUID: 22222222-2222-2222-2222-222222222222');
   return ok();
 };
-U.ps = async () => ok();
+U.ps = async s => refuse && refuse.test(s) ? no : ok();
 const MODE = { auto: 'Auto', 'delayed-auto': 'Auto', demand: 'Manual', disabled: 'Disabled' };
 let blind = false; // simula o PowerShell falhando
 U.psFile = async (f, a) => {
   if (blind) return { code: 1, stdout: '', stderr: 'erro' };
   const q = JSON.parse(fs.readFileSync(a[1], 'utf8')), out = { regs: {}, services: {}, tasks: {} };
   for (const r of q.regs) out.regs[key(r.k, r.n)] = reg[key(r.k, r.n)] ?? null;
+  for (const t of q.tasks) out.tasks[t.p + t.n] = taskOn ? 'Ready' : null;
   for (const s of q.services) out.services[s] = MODE[svc[s]] || null;
   return ok(JSON.stringify(out));
 };
@@ -70,6 +78,24 @@ const T = require('../src/tweaks');
   must(!r.ok, 'desfazer falhou e mesmo assim informou sucesso');
   must(T.history().some(h => h.id === t.id), 'desfazer falhou e o valor original saiu do histórico');
   await T.revertMany([t.id]); must(reg[k] === 77, 'segunda tentativa de desfazer não recuperou o original');
+  // Tarefas, energia e ações especiais também não podem dizer que deu certo quando falhou.
+  const only = (id, re) => async () => { refuse = null; await T.applyMany([id]); refuse = re; const [x] = await T.revertMany([id]); refuse = null; return !x.ok && T.history().some(h => h.id === id); };
+  const pick = f => T.C.find(f).id;
+  taskOn = true;
+  for (const [what, id, re] of [['tarefa agendada', pick(x => x.tasks.length), /Enable-ScheduledTask/], ['energia', pick(x => x.pc.length), /set[ad]cvalueindex/],
+    ['compressão de memória', pick(x => x.custom === 'mmagent'), /Enable-MMAgent/], ['Recall', pick(x => x.custom === 'recallfeature'), /Enable-WindowsOptionalFeature/],
+    ['Nagle', pick(x => x.custom === 'nagle'), /Interfaces/], ['hibernação', pick(x => x.custom === 'hibernate'), /hibernate on/], ['plano de energia', pick(x => x.custom === 'powerplan'), /setactive/]]) {
+    must(await only(id, re)(), 'desfazer falhou em silêncio: ' + what);
+    saveNone();
+  }
+  // Primeira tentativa falha, a segunda funciona: o plano de energia original precisa ficar guardado.
+  const pp = pick(x => x.custom === 'powerplan');
+  plan = '11111111-1111-1111-1111-111111111111';
+  refuse = /duplicatescheme/; await T.applyMany([pp]); refuse = null; await T.applyMany([pp]);
+  const got = U.readJson('applied.json', {})[pp]; must(got && got.prev.custom && got.prev.custom.prev === plan, 'segunda tentativa perdeu o plano de energia original');
+  saveNone();
+  const pc = T.C.find(x => x.pc.length); refuse = /\/qh/; [r] = await T.applyMany([pc.id]); refuse = null;
+  must(!r.ok && !T.history().length, 'sem conseguir ler a energia atual, o ajuste foi aplicado assim mesmo');
   assert(!problems.length, 'Desfazer:\n - ' + problems.join('\n - '));
   console.log(`${n} de ${T.C.length} ajustes: aplicar e desfazer OK (simulado).`);
 })().catch(e => { console.error(e.message); process.exit(1); });

@@ -1,7 +1,21 @@
 'use strict';
 /* AfinaPC — interface (renderer). DOM puro, ícones Lucide embutidos (icons.js). */
 
-const api = (n, ...a) => window.afina.call(n, ...a);
+// Estas chamadas mudam os ajustes: a última leitura guardada (S.seen) deixa de valer, mesmo se derem erro.
+const CHANGES = new Set(['tweaks:apply', 'tweaks:revert', 'tweaks:revertAll', 'profiles:apply', 'boost:run', 'games:play']);
+let changeN = 0;
+const forget = () => { changeN++; S.seen = null; };
+async function api(n, ...a) {
+  if (!CHANGES.has(n)) return window.afina.call(n, ...a);
+  forget();
+  try { return await window.afina.call(n, ...a); } finally { forget(); }
+}
+// Leitura completa. Se algo mudou no meio do caminho, ela não é guardada.
+async function readAll() {
+  const n = changeN, data = await Promise.all([api('tweaks:list'), api('sys:hw')]);
+  if (n === changeN) S.seen = { data, at: new Date().toISOString() };
+  return data;
+}
 const onEvt = (e, cb) => window.afina.on(e, cb);
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -494,7 +508,7 @@ PAGES.painel = async root => {
         arrowBtn('Ver histórico', 'primary huge', () => go('restauracao'), 'history'))));
   gamesCard(games);
   if (S.seen) analyse(S.seen.data);
-  Promise.all([api('tweaks:list'), api('sys:hw')]).then(data => { S.seen = { data, at: new Date().toISOString() }; analyse(data); drawWhen(); })
+  readAll().then(data => { analyse(data); drawWhen(); })
     .catch(e => { if (!S.seen && S.page === 'painel') greet.textContent = active.textContent = when.textContent = tr('Não foi possível analisar.'); toast(errMsg(e), 'bad'); });
   paint(S.lastSample); startSampler();
   S.cleanups.push(onEvt('sampler:data', paint));
@@ -771,15 +785,15 @@ const GOALS = [['FPS', 'Mais FPS', 'gauge'], ['INPUT LAG', 'Menos input lag', 't
 
 // Lê os ajustes de uma página e atualiza a última leitura completa, que deixa as telas abrirem na hora.
 async function loadTweaks(page) {
-  const l = await api('tweaks:list', page), m = new Map(l.map(t => [t.id, t]));
-  if (S.seen) S.seen.data[0] = S.seen.data[0].map(t => m.get(t.id) || t);
+  const n = changeN, l = await api('tweaks:list', page), m = new Map(l.map(t => [t.id, t]));
+  if (S.seen && n === changeN) S.seen.data[0] = S.seen.data[0].map(t => m.get(t.id) || t);
   return l;
 }
 const seenTweaks = page => S.seen && S.seen.data[0].filter(t => t.pages.includes(page));
 // Mostra a última leitura e troca pela nova quando ela chegar, se algo mudou.
 function refreshTweaks(page, items, cb) {
-  const id = S.page, old = JSON.stringify(items);
-  loadTweaks(page).then(l => { if (S.page === id && JSON.stringify(l) !== old) cb(l); }).catch(e => toast(errMsg(e), 'bad'));
+  const id = S.page, n = changeN, old = JSON.stringify(items);
+  loadTweaks(page).then(l => { if (S.page === id && n === changeN && JSON.stringify(l) !== old) cb(l); }).catch(e => toast(errMsg(e), 'bad'));
 }
 
 async function tweakPage(root, page, ic, title, sub, opts = {}) {
