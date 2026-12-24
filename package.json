@@ -18,8 +18,8 @@
     "electron-updater": { "semver": "^7.8.6" }
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "br.afinapc.app",
@@ -28,6 +28,7 @@
     "publish": { "provider": "github", "owner": "jeandessonmatheus", "repo": "AfinaPC" },
     "files": ["main.js", "preload.js", "src/**", "renderer/**", "data/**", "ps/**", "build/icon.png"],
     "asarUnpack": ["ps/**"],
+    "electronLanguages": ["pt-BR", "en-US", "es"],
     "win": {
       "target": ["nsis", "portable"],
       "icon": "build/icon.ico",

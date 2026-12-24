@@ -42,6 +42,7 @@ test/              mock.js (backend falso), ui-test.js (Playwright), check.js
    administrador ou do Modo de Desenvolvedor: o electron-builder cria atalhos simbólicos ao extrair as ferramentas.
 2. Anexe à release `v<versão>` do GitHub, de `dist/`: `AfinaPC-Setup-*.exe`, `AfinaPC-Setup-*.exe.blockmap`, `AfinaPC-Portatil-*.exe` e `latest.yml`.
    Sem o `latest.yml` os apps instalados não enxergam a versão. Rascunho e pré-lançamento não são oferecidos.
+- Não volte para o electron-builder 25: o instalador dele travava em cerca de 1 a cada 5 execuções (`System.dll`, 0xc0000005). O `toolsets.nsis` 1.2.1 (beta) não compila no Windows.
 - Instalação em Arquivos de Programas (`perMachine`): o app roda como administrador, então a pasta dele não pode ser gravável por programas comuns.
 - A atualização confere o SHA-512 do `latest.yml`. Sem assinatura, a segurança depende da conta do GitHub (use verificação em duas etapas).
 - `cleanup()` em main.js roda antes de instalar: devolve as cores do jogo e salva a gravação.
@@ -121,8 +122,8 @@ Validado no Linux (sem Windows): sintaxe de todos os .js, catálogo sem ids dupl
 com backend simulado, interações principais (alternar ajuste, aplicar recomendados, perda de pacotes, check-up,
 teste de monitor, troca de tema).
 
-**Ainda não rodou em Windows de verdade.** Primeira tarefa: rodar `npm start` como administrador e passar por
-cada página. Pontos com maior chance de ajuste:
+Rodou no Windows 11 (RX 7600): todas as telas abrem com o backend real e os clipes gravam a 60 fps com som.
+**Ainda não testado:** aplicar os ajustes de verdade, como administrador, no Windows 10 e no 11. Pontos com maior chance de ajuste:
 1. `ps/display.ps1` (taxa de atualização máxima via ChangeDisplaySettingsEx) — testar com 2 monitores.
 2. `ps/sampler.ps1` — contadores CIM de GPU (`Win32_PerfFormattedData_GPUPerformanceCounters_*`) e temperatura.
    A temperatura da GPU vem do `D3DKMTQueryAdapterInfo` (qualquer marca, sem administrador; testada na RX 7600); com `nvidia-smi`, ele tem prioridade
