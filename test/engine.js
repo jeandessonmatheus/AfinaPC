@@ -19,7 +19,9 @@ U.run = async (cmd, a) => {
 };
 U.ps = async () => ok();
 const MODE = { auto: 'Auto', 'delayed-auto': 'Auto', demand: 'Manual', disabled: 'Disabled' };
+let blind = false; // simula o PowerShell falhando
 U.psFile = async (f, a) => {
+  if (blind) return { code: 1, stdout: '', stderr: 'erro' };
   const q = JSON.parse(fs.readFileSync(a[1], 'utf8')), out = { regs: {}, services: {}, tasks: {} };
   for (const r of q.regs) out.regs[key(r.k, r.n)] = reg[key(r.k, r.n)] ?? null;
   for (const s of q.services) out.services[s] = MODE[svc[s]] || null;
@@ -51,5 +53,23 @@ const T = require('../src/tweaks');
     }
     n++;
   }
+  // O desfazer não pode perder o valor original quando algo falha no caminho.
+  const t = T.byId.deb_scoobe, c = t.regs[0], k = key(c.k, c.n), regAdd = U.regAdd;
+  const fresh = () => { for (const o of [reg, svc, pwr]) for (const x in o) delete o[x]; t.regs.forEach(x => { reg[key(x.k, x.n)] = 77; }); };
+  const fail = async () => ({ code: 1, stdout: '', stderr: 'Acesso negado.' });
+  const problems = [];
+  const must = (ok, msg) => { if (!ok) problems.push(msg); };
+  fresh(); blind = true;
+  let [r] = await T.applyMany([t.id]); blind = false;
+  must(!r.ok && reg[k] === 77, 'sem conseguir ler o valor atual, o ajuste foi aplicado assim mesmo');
+  must(!T.history().length, 'leitura falhou e o ajuste entrou no histórico');
+  fresh(); await T.applyMany([t.id]); await T.applyMany([t.id]); await T.revertMany([t.id]);
+  must(reg[k] === 77, 'aplicar duas vezes: desfazer não voltou ao original');
+  fresh(); await T.applyMany([t.id]); U.regAdd = fail;
+  [r] = await T.revertMany([t.id]); U.regAdd = regAdd;
+  must(!r.ok, 'desfazer falhou e mesmo assim informou sucesso');
+  must(T.history().some(h => h.id === t.id), 'desfazer falhou e o valor original saiu do histórico');
+  await T.revertMany([t.id]); must(reg[k] === 77, 'segunda tentativa de desfazer não recuperou o original');
+  assert(!problems.length, 'Desfazer:\n - ' + problems.join('\n - '));
   console.log(`${n} de ${T.C.length} ajustes: aplicar e desfazer OK (simulado).`);
 })().catch(e => { console.error(e.message); process.exit(1); });

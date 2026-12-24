@@ -836,6 +836,7 @@ function regOn(c, v) {
   return String(v) === c.on;
 }
 
+let snapN = 0;
 async function snapshot(list) {
   const regs = [], services = new Set(), tasks = [];
   for (const t of list) {
@@ -843,10 +844,13 @@ async function snapshot(list) {
     t.services.forEach(s => services.add(s.n));
     t.tasks.forEach(x => tasks.push({ p: x.p, n: x.n }));
   }
-  const file = path.join(os.tmpdir(), 'afinapc-read-' + process.pid + '.json');
+  const file = path.join(os.tmpdir(), `afinapc-read-${process.pid}-${++snapN}.json`); // uma leitura não pode pisar na outra
   fs.writeFileSync(file, JSON.stringify({ regs, services: [...services], tasks }));
   const x = await psFile('readall.ps1', ['-In', file]);
-  return U.parseJson(x, { regs: {}, services: {}, tasks: {} }) || { regs: {}, services: {}, tasks: {} };
+  fs.rmSync(file, { force: true });
+  const j = U.parseJson(x);
+  if (!j || !j.regs) throw new Error('Não foi possível ler os ajustes atuais do Windows. Nada foi alterado.');
+  return j;
 }
 
 // /qh em vez de /query: o segundo não mostra as opções ocultas, como o estacionamento de núcleos.
@@ -915,6 +919,9 @@ async function applyOne(t) {
   for (const s of t.services) prev.services[s.n] = snap.services[s.n];
   for (const x of t.tasks) prev.tasks[x.p + x.n] = snap.tasks[x.p + x.n];
   for (const p of t.pc) prev.pc.push(await readPc(p));
+  // Guarda os valores originais antes de mexer. Se o ajuste já está no histórico, os valores de lá é que são os originais.
+  const h = hist(), old = h[t.id];
+  h[t.id] = { at: new Date().toISOString(), prev: (old && old.prev) || prev }; saveHist(h);
   const errs = [];
   for (const c of t.regs) { const x = await U.regAdd(c.k, c.n, c.t, c.on); if (x.code !== 0) errs.push(c.n + ': ' + ((x.stderr || x.stdout).trim() || 'erro')); }
   for (const s of t.services) {
@@ -932,9 +939,10 @@ async function applyOne(t) {
     await run('powercfg', ['/setdcvalueindex', 'SCHEME_CURRENT', p.sub, p.set, String(p.on)]);
   }
   if (t.pc.length) await run('powercfg', ['/setactive', 'SCHEME_CURRENT']);
-  if (t.custom) { try { prev.custom = (await CUSTOM[t.custom].apply()) || null; } catch (e) { errs.push(e.message); } }
+  if (t.custom) {
+    try { const c = (await CUSTOM[t.custom].apply()) || null; if (!old) { prev.custom = c; saveHist({ ...hist(), [t.id]: h[t.id] }); } } catch (e) { errs.push(e.message); }
+  }
   if (t.post) await POST[t.post](true);
-  const h = hist(); h[t.id] = { at: new Date().toISOString(), prev }; saveHist(h);
   const st = await readStates([t]);
   if (!st[t.id].on) {
     return { id: t.id, ok: false, error: errs.length ? errs.join('; ') : 'O Windows não confirmou a mudança (pode estar bloqueada por política ou pelo antivírus).' };
@@ -943,20 +951,25 @@ async function applyOne(t) {
 }
 
 async function revertOne(t) {
-  const h = hist(); const p = h[t.id] && h[t.id].prev;
+  const entry = hist()[t.id]; const p = entry && entry.prev;
+  const errs = [], fail = (what, x) => errs.push(what + ': ' + ((x.stderr || x.stdout).trim() || 'erro'));
+  const set = async (c, v) => { const x = await U.regAdd(c.k, c.n, c.t, v); if (x.code !== 0) fail(c.n, x); };
+  // Apagar o que já não existe também dá erro: só conta se o valor continuar lá.
+  const del = async c => { const x = await U.regDel(c.k, c.n); if (x.code !== 0 && (await run('reg', ['query', c.k, ...(c.n === '' ? ['/ve'] : ['/v', c.n])])).code === 0) fail(c.n, x); };
   for (const c of t.regs) {
     const pv = p && p.regs.find(x => x.k === c.k && x.n === c.n);
     if (pv) {
-      if (pv.exists) await U.regAdd(c.k, c.n, c.t, c.t === D ? String(Number(pv.value) >>> 0) : String(pv.value));
-      else await U.regDel(c.k, c.n);
-    } else if (c.off === null) await U.regDel(c.k, c.n);
-    else await U.regAdd(c.k, c.n, c.t, c.off);
+      if (pv.exists) await set(c, c.t === D ? String(Number(pv.value) >>> 0) : String(pv.value));
+      else await del(c);
+    } else if (c.off === null) await del(c);
+    else await set(c, c.off);
   }
   const MODE = { Auto: 'auto', Manual: 'demand', Disabled: 'disabled' };
   for (const s of t.services) {
     const pm = p && p.services[s.n];
     const cfg = pm === 'Auto' || (!pm && !s.cfgOff) ? (s.delayed ? 'delayed-auto' : 'auto') : MODE[pm] || s.cfgOff || 'auto';
-    await run('sc', ['config', s.n, 'start=', cfg]);
+    const x = await run('sc', ['config', s.n, 'start=', cfg]);
+    if (x.code !== 0 && x.code !== 1060) fail(s.n, x); // 1060: o serviço não existe neste PC
     if (cfg.endsWith('auto') && s.stop) await run('sc', ['start', s.n]);
   }
   for (const x of t.tasks) {
@@ -970,9 +983,10 @@ async function revertOne(t) {
     await run('powercfg', ['/setdcvalueindex', 'SCHEME_CURRENT', c.sub, c.set, String(pv ? pv.dc : c.off)]);
   }
   if (t.pc.length) await run('powercfg', ['/setactive', 'SCHEME_CURRENT']);
-  if (t.custom) { try { await CUSTOM[t.custom].revert(p && p.custom); } catch { /* segue */ } }
+  if (t.custom) { try { await CUSTOM[t.custom].revert(p && p.custom); } catch (e) { errs.push(e.message); } }
   if (t.post) await POST[t.post](false);
-  delete h[t.id]; saveHist(h);
+  if (errs.length) return { id: t.id, ok: false, error: errs.join('; ') }; // o histórico fica, para tentar de novo
+  const h = hist(); delete h[t.id]; saveHist(h);
   return { id: t.id, ok: true };
 }
 
@@ -999,7 +1013,7 @@ async function revertMany(ids, log = () => {}) {
   for (const id of ids) {
     const t = byId[id]; if (!t) continue;
     log(`Desfazendo: ${t.name}…`);
-    try { res.push(await revertOne(t)); log('  ✓ pronto'); } catch (e) { res.push({ id, ok: false, error: e.message }); log('  ✗ ' + e.message); }
+    try { const x = await revertOne(t); res.push(x); log(x.ok ? '  ✓ pronto' : '  ✗ ' + x.error); } catch (e) { res.push({ id, ok: false, error: e.message }); log('  ✗ ' + e.message); }
   }
   return res;
 }

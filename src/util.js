@@ -56,7 +56,9 @@ function readJson(name, fallback) {
 }
 function writeJson(name, data) {
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(path.join(dataDir, name), JSON.stringify(data, null, 2), 'utf8');
+  const file = path.join(dataDir, name), text = JSON.stringify(data, null, 2);
+  // Grava ao lado e troca: se o PC desligar no meio, o arquivo antigo continua inteiro.
+  try { fs.writeFileSync(file + '.tmp', text, 'utf8'); fs.renameSync(file + '.tmp', file); } catch { fs.writeFileSync(file, text, 'utf8'); }
 }
 
 const regAdd = (k, n, t, d) => run('reg', ['add', k, ...(n === '' ? ['/ve'] : ['/v', n]), '/t', t, '/d', String(d), '/f']);
