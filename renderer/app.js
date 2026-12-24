@@ -68,14 +68,22 @@ async function safe(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(ok
 
 function modal(title, body, buttons = [{ label: 'Fechar', value: null }]) {
   return new Promise(res => {
-    const close = v => { bg.remove(); document.removeEventListener('keydown', esc); res(v); };
-    const esc = e => { if (e.key === 'Escape') close(null); };
+    const back = document.activeElement;
+    const close = v => { bg.remove(); document.removeEventListener('keydown', esc); if (back && back.isConnected) back.focus(); res(v); };
+    const esc = e => {
+      if (e.key === 'Escape') return close(null);
+      if (e.key !== 'Tab') return;
+      // O Tab dá a volta dentro da janela, sem escapar para a tela de trás.
+      const f = [...bg.querySelectorAll('button, input, select, textarea, a[href]')].filter(x => !x.disabled), first = f[0], last = f[f.length - 1];
+      if (!bg.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    };
     const bg = el('div', { class: 'modal-bg', onclick: e => { if (e.target === bg) close(null); } },
-      el('div', { class: 'modal', role: 'dialog' }, el('header', {}, title), el('div', { class: 'body' }, body),
+      el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, el('header', {}, title), el('div', { class: 'body' }, body),
         el('footer', {}, buttons.map(b => el('button', { class: 'btn ' + (b.cls || ''), onclick: () => close(typeof b.value === 'function' ? b.value() : b.value) }, b.label)))));
     document.addEventListener('keydown', esc);
     document.body.append(bg);
     translateTree(bg);
+    bg.querySelector('footer .btn').focus();
   });
 }
 const confirmBox = (title, text, okLabel = 'Confirmar', cls = 'primary') => modal(title, el('p', {}, text), [{ label: 'Cancelar', value: false, cls: 'ghost' }, { label: okLabel, value: true, cls }]);
@@ -90,7 +98,7 @@ const TOUR = [
 function startTour() {
   let i = 0;
   const bg = el('div', { class: 'modal-bg' });
-  const body = el('div', { class: 'modal tour' });
+  const body = el('div', { class: 'modal tour', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Apresentação' });
   function draw() {
     const [ic, title, text] = TOUR[i];
     const last = i === TOUR.length - 1;
@@ -105,6 +113,7 @@ function startTour() {
         i > 0 ? btn('Voltar', '', () => { i--; draw(); }) : null,
         btn(last ? 'Começar' : 'Próximo', 'primary', () => { if (last) finish(); else { i++; draw(); } })));
     translateTree(body);
+    body.querySelector('.btn.primary').focus();
   }
   function finish() { bg.remove(); api('cfg:set', { seenTour: true }).then(c => { S.cfg = c; }); }
   bg.append(body); document.body.append(bg); draw(); translateTree(bg);
@@ -130,7 +139,7 @@ const sectionTitle = (t, ...right) => el('div', { class: 'section-title' }, el('
 const card = (props, ...kids) => el('div', Object.assign({ class: 'card' }, props || {}), ...kids);
 const cardTitle = (ic, title, ...right) => el('div', { class: 'card-title' }, icon(ic, 20), el('b', {}, title), ...right);
 const empty = (ic, text) => el('div', { class: 'empty' }, icon(ic, 30), el('div', {}, text));
-function searchBox(ph, oninput) { return el('div', { class: 'search' }, icon('search', 16), el('input', { class: 'input', placeholder: ph, oninput: e => oninput(e.target.value.toLowerCase()) })); }
+function searchBox(ph, oninput) { return el('div', { class: 'search' }, icon('search', 16), el('input', { class: 'input', placeholder: ph, 'aria-label': ph, oninput: e => oninput(e.target.value.toLowerCase()) })); }
 function ring(pct, big, small, size = 160, intro = false) {
   const p = Math.max(0, Math.min(100, pct)), id = 'rg' + (++uid);
   // Arco de 270 graus aberto embaixo; pathLength=100 deixa o traço direto em porcentagem.
@@ -200,8 +209,8 @@ function translateTree(root) {
     const t = dict[key];
     if (t !== undefined) { const lead = orig.match(/^\s*/)[0], trail = orig.match(/\s*$/)[0]; n.nodeValue = lead + t + trail; }
   }
-  for (const node of root.querySelectorAll('[data-tip],[placeholder]')) {
-    for (const a of ['data-tip', 'placeholder']) {
+  for (const node of root.querySelectorAll('[data-tip],[placeholder],[aria-label]')) {
+    for (const a of ['data-tip', 'placeholder', 'aria-label']) {
       if (!node.hasAttribute(a)) continue;
       const store = '__pt_' + a; const orig = node[store] !== undefined ? node[store] : (node[store] = node.getAttribute(a));
       const key = orig.trim(); if (!key) continue;
@@ -314,7 +323,28 @@ function renderBanner() {
   if (!S.info) return;
   if (!S.info.win) b.append(el('div', { class: 'banner info' }, icon('info'), 'Modo de visualização: este sistema não é Windows, então as ações não fazem nada.'));
   else if (!S.info.admin) b.append(el('div', { class: 'banner' }, icon('triangle-alert'), 'O AfinaPC está sem permissão de administrador: a maioria dos ajustes não vai funcionar.', btn('Abrir como administrador', 'primary sm', () => api('sys:relaunchAdmin'), 'shield-check')));
+  const u = S.update;
+  if (u && u.version && u.status !== 'none') b.append(el('div', { class: 'banner info' }, icon('download'), updateText(u), updateBtn(u)));
   translateTree(b);
+}
+// Atualização: o app só avisa; baixar e instalar depende do clique.
+function updateText(u) {
+  return { idle: 'Ainda não verificado nesta sessão.', unsupported: 'Disponível só no app instalado.', checking: 'Verificando…', none: 'Você já tem a versão mais recente.',
+    available: tf`A versão ${u.version} está disponível.`, downloading: tf`Baixando a atualização: ${u.percent}%`, installing: 'Instalando. O app fecha e abre de novo sozinho.',
+    error: tf`Não foi possível concluir: ${u.error}` }[u.status];
+}
+function updateBtn(u) {
+  if (u.status === 'unsupported') return null;
+  const wait = ['checking', 'downloading', 'installing'].includes(u.status);
+  if (u.version && u.portable) return btn('Abrir página de download', 'primary sm', () => api('shell:openUrl', u.page), 'external-link');
+  const b = u.version && u.status !== 'none'
+    ? btn(u.status === 'error' ? 'Tentar de novo' : 'Atualizar agora', 'primary sm', async () => { if (await confirmBox('Atualizar o AfinaPC', 'O app baixa a nova versão, fecha, instala e abre de novo. Seus ajustes e configurações continuam. O Windows pode pedir permissão de administrador.', 'Atualizar')) safe(() => api('update:install')); }, 'download')
+    : btn('Verificar agora', 'sm', () => safe(() => api('update:check')), 'refresh-cw');
+  b.disabled = wait; return b;
+}
+function drawUpdate(u) {
+  S.update = u; renderBanner();
+  const box = S.updateRow; if (box) { box.replaceChildren(el('div', { class: 'grow' }, el('b', {}, tf`Versão ${S.info ? S.info.version : ''}`), el('div', { class: 'small muted' }, updateText(u))), updateBtn(u) || ''); translateTree(box); }
 }
 function startSampler() { api('sampler:start').catch(() => {}); S.cleanups.push(() => api('sampler:stop').catch(() => {})); }
 
@@ -391,18 +421,12 @@ async function gamesCard(box) {
 }
 
 PAGES.painel = async root => {
-  const hw = (S.info && S.info.hw) || {};
-  const [ram, all, sum, mh] = await Promise.all([api('ram:info'), api('tweaks:list'), api('sys:summary'), api('maint:history').catch(() => [])]);
-  const vols = [].concat(hw.vols || []), vol = vols.find(v => /^C:/i.test(v.id)) || vols[0];
-  const freePct = vol && vol.size ? 100 * vol.free / vol.size : null;
-  const h = S.health = health({ rec: all.filter(t => t.level !== 'optional' && !t.unavailable), freePct, ramPct: 100 * ram.used / ram.total, maintAt: mh[0] && mh[0].at });
-  drawHealth();
-  const good = h.score >= 75, name = userName();
+  const [ram, sum, mh] = await Promise.all([api('ram:info'), api('sys:summary'), api('maint:history').catch(() => [])]);
+  const name = userName();
 
   const M = { ram: metric('memory-stick', 'Memória RAM', '--c-ram', 'memoria'), cpu: metric('cpu', 'Processador', '--c-cpu', 'meupc'), gpu: metric('fan', 'Placa de vídeo', '--c-gpu', 'gpu'), disk: metric('hard-drive', 'Armazenamento', '--c-disk', 'limpeza'), temp: metric('thermometer', 'Temperatura', '--c-temp', 'meupc'), net: metric('wifi', 'Rede', '--c-net', 'tvel') };
   const ramSub = (u, t) => `${nf1.format(u / 1073741824)} GB / ${nf1.format(t / 1073741824)} GB`;
   M.ram.set(nf0.format(100 * ram.used / ram.total) + '%', 100 * ram.used / ram.total, ramSub(ram.used, ram.total));
-  if (vol) M.disk.set(nf0.format(100 - freePct) + '%', 100 - freePct, `${fmtB(vol.size - vol.free)} / ${fmtB(vol.size)}`); else M.disk.na('Sem leitura');
   const paint = s => {
     if (!s) return;
     M.ram.set(s.ram + '%', s.ram, ramSub(s.ramUsed, s.ramTotal));
@@ -417,13 +441,31 @@ PAGES.painel = async root => {
   M.net.node.querySelector('.bar').style.display = 'none';
   M.disk.node.dataset.tip = 'Curva: atividade do disco';
 
-  const gauge = ring(h.score, el('b', {}, String(h.score), el('small', {}, '%')), el('span', { class: 'lvl' }, icon(good ? 'circle-check' : 'circle-alert', 15), h.label), 176, true);
-  gauge.style.setProperty('--hc', h.color);
   const check = (ok, label, detail, page) => el('button', { class: 'chk', onclick: () => go(page) }, el('span', { class: 'tick' + (ok ? '' : ' no') }, icon(ok ? 'check' : 'triangle-alert', 12)), el('span', {}, label, detail ? el('small', {}, detail) : null));
+  // Ler os ajustes e o hardware demora: a tela abre na hora, mostra a última leitura desta sessão e se atualiza sozinha.
+  const mid = el('div', { class: 'mid' }, ring(0, el('span', { class: 'spin' }), 'Analisando…', 176), el('div', { class: 'checks' }, Array.from({ length: 4 }, () => el('div', { class: 'sk', style: { height: '34px' } }))));
+  const greet = el('p', {}, 'Analisando…'), active = el('p', {}, 'Analisando…');
+  let shown = '';
+  const analyse = ([all, hw]) => {
+    if (S.page !== 'painel') return;
+    const vols = [].concat(hw.vols || []), vol = vols.find(v => /^C:/i.test(v.id)) || vols[0];
+    const freePct = vol && vol.size ? 100 * vol.free / vol.size : null;
+    if (vol) M.disk.set(nf0.format(100 - freePct) + '%', 100 - freePct, `${fmtB(vol.size - vol.free)} / ${fmtB(vol.size)}`); else M.disk.na('Sem leitura');
+    const h = S.health = health({ rec: all.filter(t => t.level !== 'optional' && !t.unavailable), freePct, ramPct: 100 * ram.used / ram.total, maintAt: mh[0] && mh[0].at });
+    drawHealth();
+    active.textContent = tf`${all.filter(t => t.on).length} de ${all.length} ajustes ativos`;
+    if (shown === JSON.stringify(h)) return;
+    const good = h.score >= 75, gauge = ring(h.score, el('b', {}, String(h.score), el('small', {}, '%')), el('span', { class: 'lvl' }, icon(good ? 'circle-check' : 'circle-alert', 15), h.label), 176, !shown);
+    shown = JSON.stringify(h);
+    gauge.style.setProperty('--hc', h.color);
+    mid.replaceChildren(gauge, el('div', { class: 'checks' }, h.items.map(i => check(i.ok, i.label, i.detail, i.page))));
+    greet.textContent = tr(good ? 'Seu PC está pronto para alcançar o máximo desempenho.' : 'Alguns pontos pedem atenção. A otimização completa resolve a maior parte.');
+    translateTree(mid);
+  };
   const online = el('span'), dot = el('span', { class: 'dot' });
   const drawOnline = () => { dot.className = 'dot' + (navigator.onLine ? '' : ' off'); online.textContent = tr(navigator.onLine ? 'PC online' : 'Sem internet'); };
-  const at = new Date().toISOString(), when = el('span');
-  const drawWhen = () => { when.textContent = tf`Última análise: ${ago(at)}`; };
+  const when = el('span');
+  const drawWhen = () => { when.textContent = S.seen ? tf`Última análise: ${ago(S.seen.at)}` : tr('Analisando…'); };
   drawOnline(); drawWhen();
   addEventListener('online', drawOnline); addEventListener('offline', drawOnline);
   const clock = setInterval(drawWhen, 30000);
@@ -436,21 +478,24 @@ PAGES.painel = async root => {
 
   root.append(
     el('div', { class: 'welcome' }, el('span', { class: 'hand', 'aria-hidden': 'true' }, '👋'),
-      el('div', { style: { flex: 1, minWidth: 0 } }, el('h1', {}, name ? tf`Olá, ${name}!` : 'Olá!'), el('p', {}, good ? 'Seu PC está pronto para alcançar o máximo desempenho.' : 'Alguns pontos pedem atenção. A otimização completa resolve a maior parte.')),
+      el('div', { style: { flex: 1, minWidth: 0 } }, el('h1', {}, name ? tf`Olá, ${name}!` : 'Olá!'), greet),
       el('div', { class: 'pill' }, dot, el('b', {}, online), el('i', { class: 'sep' }), when),
       el('button', { class: 'icon-btn', style: { borderRadius: '50%' }, 'aria-label': 'Configurações', onclick: () => go('config') }, icon('settings', 18))),
     el('div', { class: 'dash' },
-      card({ class: 'card g-score' }, cardTitle('zap', 'Desempenho geral'), el('div', { class: 'mid' }, gauge, el('div', { class: 'checks' }, h.items.map(i => check(i.ok, i.label, i.detail, i.page)))), arrowBtn('Otimizar agora', 'primary huge cta', () => go('boost'), 'rocket')),
+      card({ class: 'card g-score' }, cardTitle('zap', 'Desempenho geral'), mid, arrowBtn('Otimizar agora', 'primary huge cta', () => go('boost'), 'rocket')),
       el('div', { class: 'g-metrics' }, M.ram.node, M.cpu.node, M.gpu.node, M.disk.node, M.temp.node, M.net.node),
       card({ class: 'card g-quick' }, cardTitle('rocket', 'Ações rápidas', goLink('Ver todas', 'ferramentas')), el('div', { class: 'quick' },
         quick('limpeza', 'Limpeza de arquivos', 'trash-2', 'var(--accent2)'), quick('inicializacao', 'Inicialização rápida', 'power', 'var(--info)'), quick('defia', 'Privacidade e segurança', 'shield-check', 'var(--ok)'), quick('manut', 'Reparos avançados', 'wrench', 'var(--accent2)'))),
       card({ class: 'card g-games' }, cardTitle('gamepad-2', 'Jogos instalados', goLink('Ver todos', 'jogos')), games),
       card({ class: 'card g-tip' }, cardTitle('lightbulb', 'Dica do AfinaPC'), el('div', { class: 'tip' }, el('div', { class: 'art', html: ART.chip }), el('p', {}, tip[0])), arrowBtn('Saiba mais', 'primary pill-btn sm', () => go(tip[1]))),
       card({ class: 'card g-hist' }, el('div', { class: 'art', html: ART.tower }),
-        el('div', { class: 'ttl' }, el('h2', {}, 'Histórico do seu PC'), el('p', {}, tf`${all.filter(t => t.on).length} de ${all.length} ajustes ativos`)),
+        el('div', { class: 'ttl' }, el('h2', {}, 'Histórico do seu PC'), active),
         el('div', { class: 'items' }, done(sum.lastBoost, 'Otimização completa', 'boost'), done(sum.lastClean, 'Limpeza de arquivos', 'limpeza'), done(mh[0] && mh[0].at, 'Manutenção do Windows', 'manut')),
         arrowBtn('Ver histórico', 'primary huge', () => go('restauracao'), 'history'))));
   gamesCard(games);
+  if (S.seen) analyse(S.seen.data);
+  Promise.all([api('tweaks:list'), api('sys:hw')]).then(data => { S.seen = { data, at: new Date().toISOString() }; analyse(data); drawWhen(); })
+    .catch(e => { if (!S.seen && S.page === 'painel') greet.textContent = active.textContent = when.textContent = tr('Não foi possível analisar.'); toast(errMsg(e), 'bad'); });
   paint(S.lastSample); startSampler();
   S.cleanups.push(onEvt('sampler:data', paint));
 };
@@ -558,7 +603,7 @@ PAGES.memoria = async root => {
 
 // ───────────── Meu PC ─────────────
 PAGES.meupc = async root => {
-  const hw = await api('sys:hw', true);
+  const hw = await (S.hw = api('sys:hw'));
   const sec = (ic, title, rows) => card({ class: 'card hover' }, cardTitle(ic, title), el('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v === undefined || v === null || v === '' ? '—' : String(v))])));
   const mem = [].concat(hw.mem || []), gpus = [].concat(hw.gpus || []), disks = [].concat(hw.disks || []), vols = [].concat(hw.vols || []);
   const live = el('div', { class: 'live' }), hist = el('div', { class: 'grow' });
@@ -571,7 +616,7 @@ PAGES.meupc = async root => {
     hist.replaceChildren(H.length > 2 ? spark([H.map(x => x.cpu), H.map(x => x.gpu), H.map(x => x.ram)], { h: 130, colors: ['--c-cpu', '--c-gpu', '--c-ram'].map(c => getComputedStyle(document.documentElement).getPropertyValue(c).trim()) }) : el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Coletando dados do monitor de desempenho…'));
   };
   live.append(el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Lendo os sensores…'));
-  root.append(head('monitor', 'Meu PC', 'Ficha do hardware lida do próprio Windows.', btn('Atualizar', '', () => go('meupc'), 'refresh-cw')),
+  root.append(head('monitor', 'Meu PC', 'Ficha do hardware lida do próprio Windows.', btn('Atualizar', '', e => busy(e.currentTarget, async () => { await safe(() => api('sys:hw', true)); go('meupc'); }), 'refresh-cw')),
     card({ style: { marginBottom: '14px' } }, cardTitle('activity', 'Uso em tempo real', el('div', { class: 'legend' }, key('var(--c-cpu)', 'CPU'), key('var(--c-gpu)', 'GPU'), key('var(--c-ram)', 'RAM'))), el('div', { class: 'livebox' }, live, hist)),
     el('div', { class: 'grid two' },
       sec('cpu', 'Processador', [['Modelo', hw.cpu && hw.cpu.name], ['Núcleos', hw.cpu && hw.cpu.cores], ['Threads', hw.cpu && hw.cpu.threads], ['Clock máximo', hw.cpu && hw.cpu.mhz ? hw.cpu.mhz + ' MHz' : '']]),
@@ -662,11 +707,11 @@ PAGES.overlay = async root => {
     const f = last.fps || {}; const v = (x, s = '') => (x === null || x === undefined ? '—' : x + s);
     const vals = { game: last.fg || '—', fps: v(f.fps), frametime: f.ms !== undefined ? f.ms + ' ms' : '—', low: v(f.low), cpu: v(last.cpu, '%'), cpuT: v(last.cpuT, '°C'), cpuMhz: v(last.mhz), gpu: v(last.gpu, '%'), gpuT: v(last.gpuT, '°C'), gpuW: v(last.gpuW, ' W'), vram: last.vram ? nf1.format(last.vram / 1073741824) + ' GB' : '—', ram: v(last.ram, '%') };
     preview.replaceChildren(...M.filter(([k]) => cfg.metrics[k]).map(([k, l]) => el('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '22px', fontSize: '12.5px', lineHeight: '1.7' } }, el('span', { style: { color: '#c58bff', fontWeight: 700 } }, tr(l).toUpperCase().slice(0, 18)), el('b', {}, vals[k]))));
-    showSw.className = 'sw' + (cfg.enabled ? ' on' : '');
+    showSw.className = 'sw' + (cfg.enabled ? ' on' : ''); showSw.setAttribute('aria-checked', String(!!cfg.enabled));
   }
   const keyIn = keyInput(cfg.key, acc => { save({ key: acc }); toast('Atalho do overlay: ' + acc); });
   const sel = (val, opts, onch) => el('select', { class: 'select', onchange: e => onch(e.target.value) }, opts.map(([v, l]) => el('option', { value: v, selected: v === val }, l)));
-  const range = (val, min, max, onch) => el('input', { type: 'range', min, max, value: val, style: { width: '220px' }, onchange: e => onch(Number(e.target.value)) });
+  const range = (label, val, min, max, onch) => el('input', { type: 'range', 'aria-label': label, min, max, value: val, style: { width: '220px' }, onchange: e => onch(Number(e.target.value)) });
   const posSel = el('select', { class: 'select', onchange: e => save({ pos: e.target.value }) });
   const drawPos = () => { posSel.replaceChildren(...OVERLAY_POS.filter(([v]) => v !== 'xy' || cfg.xy).map(([v, l]) => el('option', { value: v, selected: v === cfg.pos }, l))); translateTree(posSel); };
   let dragging = false;
@@ -691,8 +736,8 @@ PAGES.overlay = async root => {
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Tecla para ligar/desligar'), el('div', { class: 'small muted' }, 'Funciona com o jogo aberto. Use uma tecla que o jogo não use.')), keyIn),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Posição na tela')), el('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' } }, posSel, dragBtn)),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Formato')), sel(cfg.format, [['v', 'Vertical (lista)'], ['h', 'Horizontal (linha)']], v => save({ format: v }))),
-        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Opacidade do fundo')), range(cfg.opacity, 0, 100, v => save({ opacity: v }))),
-        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Tamanho')), range(cfg.size, 70, 180, v => save({ size: v }))))),
+        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Opacidade do fundo')), range('Opacidade do fundo', cfg.opacity, 0, 100, v => save({ opacity: v }))),
+        el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Tamanho')), range('Tamanho', cfg.size, 70, 180, v => save({ size: v }))))),
     card({ style: { marginTop: '14px' } }, cardTitle('gamepad-2', 'Overlay por jogo', btn('Escolher jogo', '', () => go('jogos'), 'sliders-horizontal')), el('p', { class: 'muted' }, 'Cada jogo pode ligar ou desligar o overlay sozinho e ter posição e itens próprios. Fica nos ajustes do jogo, na página Jogos.')),
     card({ style: { marginTop: '14px' } }, cardTitle('list-checks', 'O que mostrar'),
       el('div', { class: 'grid', style: { gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))' } },
@@ -720,11 +765,25 @@ async function toggleTweak(t) {
   if (x && !x.ok) toast(x.error, 'bad'); else if (!t.on && t.reboot) toast('Aplicado. Vale depois de reiniciar o PC.'); else toast(t.on ? 'Desfeito: ' + t.name : 'Aplicado: ' + t.name);
   return true;
 }
+async function undo(t) { const r = await safe(() => api('tweaks:revert', [t.id])); if (r) r[0] && !r[0].ok ? toast(r[0].error, 'bad') : toast('Desfeito: ' + t.name); }
 const GROUPS = ['Desempenho', 'Privacidade', 'Segurança', 'Atualizações', 'Personalização', 'Jogos', 'Rede', 'IA', 'Geral', 'Avançado'];
 const GOALS = [['FPS', 'Mais FPS', 'gauge'], ['INPUT LAG', 'Menos input lag', 'timer'], ['REDE', 'Rede e ping', 'network'], ['LIMPO', 'PC limpo', 'sparkles'], ['PRIVACIDADE', 'Privacidade', 'eye-off']];
 
+// Lê os ajustes de uma página e atualiza a última leitura completa, que deixa as telas abrirem na hora.
+async function loadTweaks(page) {
+  const l = await api('tweaks:list', page), m = new Map(l.map(t => [t.id, t]));
+  if (S.seen) S.seen.data[0] = S.seen.data[0].map(t => m.get(t.id) || t);
+  return l;
+}
+const seenTweaks = page => S.seen && S.seen.data[0].filter(t => t.pages.includes(page));
+// Mostra a última leitura e troca pela nova quando ela chegar, se algo mudou.
+function refreshTweaks(page, items, cb) {
+  const id = S.page, old = JSON.stringify(items);
+  loadTweaks(page).then(l => { if (S.page === id && JSON.stringify(l) !== old) cb(l); }).catch(e => toast(errMsg(e), 'bad'));
+}
+
 async function tweakPage(root, page, ic, title, sub, opts = {}) {
-  let items = await api('tweaks:list', page);
+  const seen = seenTweaks(page); let items = seen || await loadTweaks(page), touched = false;
   let q = '', tab = 'todos', goal = null;
   const count = el('span', { class: 'count' });
   const grid = el('div', { class: 'grid' });
@@ -734,7 +793,7 @@ async function tweakPage(root, page, ic, title, sub, opts = {}) {
     if (!ids.length) return toast('Os recomendados já estão ativos.');
     if (!(await confirmBox('Aplicar recomendados', tf`${ids.length} ajuste(s) serão aplicados. Dá para desfazer cada um depois.`, 'Aplicar'))) return;
     const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r);
-    items = await api('tweaks:list', page); render();
+    touched = true; items = await loadTweaks(page); render();
   });
   const nameIn = el('input', { class: 'input', placeholder: 'Nome do perfil com os ajustes ativos…', style: { flex: '0 1 300px' } });
   const saveBtn = btn('Salvar perfil', '', async () => { const ids = items.filter(t => t.on).map(t => t.id); const r = await safe(() => api('profiles:save', nameIn.value, ids)); if (r) { toast('Perfil salvo em Perfis.'); nameIn.value = ''; } }, 'save');
@@ -747,7 +806,7 @@ async function tweakPage(root, page, ic, title, sub, opts = {}) {
   }
   const match = t => !(q && !(tr(t.name) + ' ' + tr(t.desc)).toLowerCase().includes(q)) && !(tab === 'rec' && t.level === 'optional') && !(tab === 'ativos' && !t.on) && !(GROUPS.includes(tab) && t.group !== tab) && !(goal && !t.tags.includes(goal));
   function tcard(t) {
-    const s = sw(t.on, async b => { b.disabled = true; if (await toggleTweak(t)) { items = await api('tweaks:list', page); render(); } else b.disabled = false; }, t.unavailable);
+    const s = sw(t.on, async b => { b.disabled = true; touched = true; if (await toggleTweak(t)) { items = await loadTweaks(page); render(); } else b.disabled = false; }, t.unavailable);
     return card({ class: 'card hover tcard' + (t.on ? ' on' : '') },
       el('div', { class: 'tags' }, t.level !== 'optional' ? el('span', { class: 'tag rec' }, icon('star', 10), LEVEL[t.level]) : null, t.reboot ? el('span', { class: 'tag reboot' }, icon('refresh-cw', 10), 'Reinicia') : null, ...t.tags.filter(x => x !== 'LIMPO').map(x => el('span', { class: 'tag' }, x)), t.unavailable ? el('span', { class: 'tag na' }, 'Indisponível') : null),
       el('h4', {}, t.name), el('div', { class: 'desc' }, t.desc),
@@ -765,13 +824,14 @@ async function tweakPage(root, page, ic, title, sub, opts = {}) {
   if (opts.top) root.append(sectionTitle(opts.tweaksTitle || 'Ajustes'));
   root.append(...[el('div', { class: 'row-tools' }, searchBox('Buscar ajustes por nome ou descrição…', v => { q = v; render(); }), nameIn, saveBtn), chips, opts.groups ? goalChips : null, grid].filter(Boolean));
   chipRow(); render();
+  if (seen) refreshTweaks(page, seen, l => { if (!touched) { items = l; render(); } });
 }
 
 PAGES.windows = r => tweakPage(r, 'windows', 'app-window', 'Windows', 'Desempenho, privacidade, segurança, atualizações e personalização. Cada cartão diz o que muda, mostra o estado lido do seu Windows e pode ser desfeito a qualquer momento.', { groups: true });
 
 function sliderRow(label, hint, key, min, max, val, fmt, onset) {
   const out = el('span', { class: 'val' }, fmt(val));
-  const inp = el('input', { type: 'range', min, max, value: val, oninput: e => { out.textContent = fmt(Number(e.target.value)); }, onchange: async e => { const r = await safe(() => api('input:set', key, Number(e.target.value))); if (r) { toast('Configuração aplicada no Windows.'); onset && onset(r); } } });
+  const inp = el('input', { type: 'range', 'aria-label': label, min, max, value: val, oninput: e => { out.textContent = fmt(Number(e.target.value)); }, onchange: async e => { const r = await safe(() => api('input:set', key, Number(e.target.value))); if (r) { toast('Configuração aplicada no Windows.'); onset && onset(r); } } });
   return el('div', { class: 'slider-row' }, el('div', {}, el('b', {}, label), el('div', { class: 'small muted' }, hint)), inp, out);
 }
 async function inputCard(kind) {
@@ -792,7 +852,7 @@ PAGES.teclado = r => tweakPage(r, 'keyboard', 'keyboard', 'Teclado', 'Velocidade
 PAGES.gpu = r => tweakPage(r, 'gpu', 'circuit-board', 'GPU', 'Informações e monitoramento em tempo real da placa de vídeo, mais os ajustes de desempenho.', {
   tweaksTitle: 'Configurações de desempenho',
   top: async () => {
-    const hw = (S.info && S.info.hw) || {}; const g = [].concat(hw.gpus || [])[0] || {};
+    const hw = await S.hw; const g = [].concat(hw.gpus || [])[0] || {};
     const T = {}; const tile = (k, ic, l) => { T[k] = el('span', {}, '—'); return el('div', { class: 'tile' }, el('div', { class: 'k' }, icon(ic, 14), l), el('div', { class: 'v' }, T[k])); };
     const chart = el('div'); const series = S.hist.slice(-90).map(h => h.gpu);
     startSampler();
@@ -816,7 +876,8 @@ PAGES.debloat = async root => {
   const drawTabs = () => tabs.replaceChildren(el('button', { class: view === 'ajustes' ? 'on' : '', onclick: () => { view = 'ajustes'; drawTabs(); draw(); } }, icon('sliders-horizontal', 15), 'Recursos e serviços'), el('button', { class: view === 'apps' ? 'on' : '', onclick: () => { view = 'apps'; drawTabs(); draw(); } }, icon('package', 15), 'Apps pré-instalados'));
   const ORDER = { essential: 0, recommended: 1, optional: 2 };
   async function drawAjustes() {
-    let items = (await api('tweaks:list', 'debloat')).sort((a, b) => ORDER[a.level] - ORDER[b.level]);
+    const byLevel = l => l.slice().sort((a, b) => ORDER[a.level] - ORDER[b.level]);
+    const seen = seenTweaks('debloat'); let items = byLevel(seen || await loadTweaks('debloat')), touched = false;
     const sel = new Set(items.filter(t => !t.on && !t.unavailable && t.level !== 'optional').map(t => t.id));
     const count = el('span', { class: 'count' }); const list = el('div', { class: 'rows' });
     const render = () => {
@@ -827,9 +888,9 @@ PAGES.debloat = async root => {
           el('span', { style: { width: '120px' } }, el('span', { class: 'tag' + (t.level !== 'optional' ? ' rec' : '') }, LEVEL[t.level])),
           el('div', { class: 'grow' }, el('b', {}, t.name), el('div', { class: 'sub' }, t.desc), t.warn ? el('div', { class: 'sub', style: { color: 'var(--warn)' } }, '⚠ ' + tr(t.warn)) : null),
           el('span', { class: 'small', style: { width: '150px', display: 'flex', gap: '6px', alignItems: 'center' } }, el('span', { class: 'dot ' + (t.on ? '' : t.unavailable ? 'off' : 'off') }), stateText(t)),
-          el('span', { style: { width: '90px', textAlign: 'right' } }, t.on ? btn('Desfazer', 'sm', async e => { await busy(e.currentTarget, () => safe(() => api('tweaks:revert', [t.id]), 'Desfeito.')); await reload(); }, 'rotate-ccw') : el('button', { class: 'link', onclick: () => showDetails(t.id) }, 'Detalhes')))));
+          el('span', { style: { width: '90px', textAlign: 'right' } }, t.on ? btn('Desfazer', 'sm', async e => { await busy(e.currentTarget, () => undo(t)); await reload(); }, 'rotate-ccw') : el('button', { class: 'link', onclick: () => showDetails(t.id) }, 'Detalhes')))));
     };
-    async function reload() { items = (await api('tweaks:list', 'debloat')).sort((a, b) => ORDER[a.level] - ORDER[b.level]); for (const t of items) if (t.on) sel.delete(t.id); render(); }
+    async function reload() { touched = true; items = byLevel(await loadTweaks('debloat')); for (const t of items) if (t.on) sel.delete(t.id); render(); }
     const applyBtn = btn('Aplicar selecionados', 'primary', null, 'check');
     applyBtn.onclick = () => busy(applyBtn, async () => { if (!sel.size) return toast('Marque pelo menos um item.', 'warn'); if (!(await confirmBox('Aplicar selecionados', el('div', {}, el('p', {}, tf`${sel.size} item(ns) serão aplicados. Cada um pode ser desfeito depois.`), items.filter(t => sel.has(t.id) && t.warn).map(t => el('p', { class: 'small', style: { color: 'var(--warn)' } }, '⚠ ' + tr(t.name) + ': ' + tr(t.warn)))), 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', [...sel])); if (r) summarize(r); await reload(); });
     body.replaceChildren(card({ style: { padding: 0 } },
@@ -838,6 +899,7 @@ PAGES.debloat = async root => {
         btn('Marcar todos', 'sm', () => { items.forEach(t => { if (!t.on && !t.unavailable) sel.add(t.id); }); render(); }), btn('Desmarcar todos', 'sm', () => { sel.clear(); render(); }), applyBtn),
       list));
     render();
+    if (seen) refreshTweaks('debloat', seen, l => { if (touched || view !== 'ajustes') return; items = byLevel(l); for (const t of items) if (t.on) sel.delete(t.id); render(); });
   }
   async function drawApps() {
     body.replaceChildren(card({}, el('div', { class: 'muted' }, el('span', { class: 'spin' }), ' Lendo os apps instalados…')));
@@ -881,7 +943,7 @@ PAGES.cores = async root => {
     slidersBox.replaceChildren(...SLIDERS.map(([k, label, ic, lo, hi, step, fmt]) => {
       const toUi = k === 'gamma' ? Math.round(s[k] * 100) : k === 'temp' ? s[k] : Math.round(s[k] * 100);
       const val = el('span', { class: 'count' }, fmt(s[k]));
-      const input = el('input', { type: 'range', class: 'slider', min: lo, max: hi, step, value: toUi });
+      const input = el('input', { type: 'range', class: 'slider', 'aria-label': label, min: lo, max: hi, step, value: toUi });
       input.addEventListener('input', e => { const u = Number(e.target.value); s[k] = k === 'temp' ? u : u / 100; val.textContent = fmt(s[k]); });
       input.addEventListener('change', apply);
       return el('div', { style: { margin: '14px 0' } }, el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' } }, icon(ic, 16, 'dim'), el('b', { style: { flex: 1 } }, label), val), input);
@@ -1133,7 +1195,7 @@ PAGES.limpeza = async root => {
       el('div', { class: 'small dim', style: { marginTop: '10px' } }, data.last ? 'Última limpeza: ' + fmtDate(data.last) : 'Nenhuma limpeza feita pelo AfinaPC ainda.'));
     list.replaceChildren(...data.items.map(i => el('label', { class: 'row hl', style: { cursor: 'pointer' } }, el('input', { type: 'checkbox', class: 'cb', checked: sel.has(i.id), onchange: e => { e.target.checked ? sel.add(i.id) : sel.delete(i.id); render(); } }), el('div', { class: 'grow' }, el('b', {}, i.name), el('div', { class: 'sub' }, i.desc)), el('b', {}, fmtB(i.bytes)))));
   }
-  async function scan() { data = await api('clean:scan'); render(); }
+  async function scan() { data = S.clean = await api('clean:scan'); render(); }
   async function hist() { const h = await api('clean:history').catch(() => []); histBox.replaceChildren(...(h.length ? h.slice(0, 8).map(x => el('div', { class: 'row hl' }, icon('trash-2', 16), el('div', { class: 'grow' }, el('b', {}, fmtB(x.freed) + ' liberados'), el('div', { class: 'sub' }, fmtDate(x.at))), el('span', { class: 'small dim' }, tf`${x.report.length} categoria(s)`))) : [empty('history', 'Nenhuma limpeza registrada.')])); }
   const scanBtn = btn('Analisar arquivos', '', null, 'scan-line'); scanBtn.onclick = () => busy(scanBtn, scan);
   const cleanBtn = btn('Limpar selecionados', 'primary', null, 'sparkles');
@@ -1154,7 +1216,8 @@ PAGES.limpeza = async root => {
     card({ style: { display: 'flex', gap: '28px', alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: '14px' } }, ringBox, bars),
     sectionTitle('O que limpar'), card({ style: { padding: 0 } }, list),
     sectionTitle('Limpezas anteriores'), card({ style: { padding: 0 } }, histBox));
-  await scan(); hist();
+  data = S.clean || null; if (data) render(); else bars.append(el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Analisando os arquivos…'));
+  scan().catch(e => { bars.replaceChildren(); toast(errMsg(e), 'bad'); }); hist();
 };
 
 // ───────────── Inicialização ─────────────
@@ -1266,7 +1329,7 @@ function colorTest(kind) {
   paint();
 }
 PAGES.tmonitor = async root => {
-  const hw = (S.info && S.info.hw) || {};
+  const hw = await S.hw;
   const o = { speed: 960, bg: 'cinza', obj: 'faixas', count: 2 };
   const sel = (key, opts) => el('select', { class: 'select', onchange: e => { o[key] = isNaN(e.target.value) ? e.target.value : Number(e.target.value); } }, opts.map(([v, l]) => el('option', { value: v, selected: o[key] === v }, l)));
   const field = (l, c) => el('label', { style: { display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12.5px', color: 'var(--muted)', fontWeight: 600 } }, l, c);
@@ -1395,7 +1458,7 @@ PAGES.placas = async root => {
   const list = (await api('gpus:list')).slice().sort((a, b) => b.score - a.score);
   const norm = s => s.toLowerCase().replace(/nvidia|geforce|amd|radeon|intel\(r\)|intel|\(tm\)|\(r\)|graphics/g, '').replace(/[^a-z0-9]/g, '');
   const find = name => { const n = norm(name || ''); if (!n) return null; return list.find(g => norm(g.name) === n) || list.filter(g => n.includes(norm(g.name)) && norm(g.name).length > 3).sort((x, y) => norm(y.name).length - norm(x.name).length)[0] || null; };
-  const mine = find(([].concat((S.info && S.info.hw && S.info.hw.gpus) || [])[0] || {}).name);
+  const mine = find(([].concat((await S.hw).gpus || [])[0] || {}).name);
   let A = mine || list.find(g => g.name === 'GeForce RTX 4060'), B = list.find(g => g.name !== A.name && g.score <= A.score) || list[1];
   const dl = el('datalist', { id: 'gpulist' }, list.map(g => el('option', { value: g.name })));
   const inA = el('input', { class: 'input', list: 'gpulist', value: A.name, style: { width: '100%', marginTop: '6px' } }), inB = el('input', { class: 'input', list: 'gpulist', value: B.name, style: { width: '100%', marginTop: '6px' } });
@@ -1487,11 +1550,11 @@ PAGES.restauracao = async root => {
   const info = await api('restore:info');
   const list = el('div', { class: 'rows' });
   const render = h => list.replaceChildren(...(h.length ? h.map(x => el('div', { class: 'row hl' }, icon('check', 16), el('div', { class: 'grow' }, el('b', {}, x.name), el('div', { class: 'sub' }, 'Aplicado em ' + fmtDate(x.at))), el('span', { class: 'tag' }, x.group),
-    btn('Desfazer', 'sm', async e => { await busy(e.currentTarget, () => safe(() => api('tweaks:revert', [x.id]), 'Desfeito: ' + x.name)); render(await api('tweaks:history')); }, 'rotate-ccw'))) : [empty('history', 'Nenhuma otimização aplicada pelo AfinaPC.')]));
+    btn('Desfazer', 'sm', async e => { await busy(e.currentTarget, () => undo(x)); render(await api('tweaks:history')); }, 'rotate-ccw'))) : [empty('history', 'Nenhuma otimização aplicada pelo AfinaPC.')]));
   const mk = btn('Criar ponto agora', '', null, 'save');
   mk.onclick = () => busy(mk, async () => { const r = await safe(() => api('restore:create')); if (r) toast(r.ok ? 'Ponto de restauração criado.' : r.msg, r.ok ? '' : 'warn'); go('restauracao'); });
   const all = btn('Reverter tudo', 'danger', null, 'rotate-ccw');
-  all.onclick = async () => { if (!(await confirmBox('Reverter tudo', 'Desfazer todos os ajustes aplicados pelo AfinaPC, voltando os valores originais?', 'Reverter tudo', 'danger'))) return; await busy(all, () => safe(() => api('tweaks:revertAll'), 'Tudo revertido.')); render(await api('tweaks:history')); };
+  all.onclick = async () => { if (!(await confirmBox('Reverter tudo', 'Desfazer todos os ajustes aplicados pelo AfinaPC, voltando os valores originais?', 'Reverter tudo', 'danger'))) return; await busy(all, async () => { const r = await safe(() => api('tweaks:revertAll')); if (r) summarize(r); }); render(await api('tweaks:history')); };
   root.append(head('history', 'Restauração', 'Tudo o que o AfinaPC aplicou pode ser desfeito aqui, voltando os valores que estavam antes.'),
     card({ style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } }, el('div', { class: 'stat', style: { flex: 1 } }, el('div', { class: 'sico' }, icon('shield-check', 22)), el('div', { class: 'body' }, el('b', {}, 'Ponto de restauração do Windows'), el('div', { class: 'muted' }, info.last ? tf`Último ponto: ${fmtDate(info.last.at)} — ${info.last.desc}` : 'Nenhum ponto encontrado (ou a Proteção do Sistema está desligada).'), el('div', { class: 'small dim' }, 'O Windows cria no máximo um ponto a cada 24 horas por padrão.'))), mk),
     sectionTitle(tf`Otimizações aplicadas (${info.history.length})`, all),
@@ -1504,7 +1567,7 @@ PAGES.config = async root => {
   let cfg = await api('cfg:get');
   const set = async p => { cfg = await api('cfg:set', p); S.cfg = cfg; applyTheme(); };
   const seg = (val, opts, onch) => { const s = el('div', { class: 'seg' }); const draw = v => s.replaceChildren(...opts.map(([k, l]) => el('button', { class: k === v ? 'on' : '', onclick: () => { draw(k); onch(k); } }, l))); draw(val); return s; };
-  const toggle = (key, fn) => sw(cfg[key], async b => { const v = !cfg[key]; if (fn) { const r = await safe(() => fn(v)); if (r === undefined) return; } else await set({ [key]: v }); cfg[key] = v; b.className = 'sw' + (v ? ' on' : ''); toast('Configuração salva.'); });
+  const toggle = (key, fn) => sw(cfg[key], async b => { const v = !cfg[key]; if (fn) { const r = await safe(() => fn(v)); if (r === undefined) return; } else await set({ [key]: v }); cfg[key] = v; b.className = 'sw' + (v ? ' on' : ''); b.setAttribute('aria-checked', String(!!v)); toast('Configuração salva.'); });
   const row = (t, d, c) => el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, t), d ? el('div', { class: 'small muted' }, d) : null), c);
   const field = (key, type, ph) => el('input', { class: 'input', type, value: cfg[key] || '', placeholder: ph, maxlength: 80, 'aria-label': key === 'userName' ? 'Nome' : 'E-mail', style: { width: '210px' }, onchange: async e => { await set({ [key]: e.target.value.trim() }); drawProfile(); toast('Configuração salva.'); } });
   root.append(head('settings', 'Configurações', 'Personalize o AfinaPC do seu jeito.'),
@@ -1522,11 +1585,15 @@ PAGES.config = async root => {
         row('Ao fechar, continuar na bandeja', 'Mantém a tecla do overlay funcionando com a janela fechada. Para sair de vez, use "Sair" no ícone da bandeja.', toggle('closeToTray'))),
       card({}, cardTitle('shield-check', 'Segurança'),
         row('Ponto de restauração antes de alterações em lote', 'Antes de perfis, Otimização completa e aplicar vários ajustes de uma vez.', toggle('restorePoint'))),
+      card({}, cardTitle('download', 'Atualizações'),
+        S.updateRow = el('div', { class: 'setrow', id: 'update-row' }),
+        row('Verificar ao abrir', 'Consulta o GitHub ao abrir o app e uma vez por dia. Nada é baixado sem você clicar.', toggle('autoUpdate'))),
       card({}, cardTitle('folder-open', 'Dados do aplicativo'),
         row('Histórico, perfis e configurações', S.info ? S.info.dataDir : '', btn('Abrir pasta', '', () => api('shell:openData'), 'folder-open')))),
     card({ style: { marginTop: '14px' } }, cardTitle('info', 'Sobre'),
       el('p', {}, tf`AfinaPC ${S.info ? S.info.version : ''} — gratuito e de código aberto (licença MIT).`),
-      el('p', { class: 'small muted' }, 'Sem conta, sem assinatura, sem anúncios e sem telemetria. O app só acessa a internet no Teste de velocidade (Cloudflare) e quando você instala apps pelo winget. Ícones: Lucide (ISC). Fonte: Inter (OFL).')));
+      el('p', { class: 'small muted' }, 'Sem conta, sem assinatura, sem anúncios e sem telemetria. O app só acessa a internet para verificar atualizações (GitHub), nos testes de rede que você inicia e quando você instala apps pelo winget. Ícones: Lucide (ISC). Fonte: Inter (OFL).')));
+  drawUpdate(await api('update:state'));
 };
 
 // ───────────── Início ─────────────
@@ -1542,10 +1609,12 @@ PAGES.config = async root => {
   applyTheme();
   translateTree(document.body);
   $('#themebtn').onclick = async () => { await setTheme(isLight() ? DARK[S.cfg.theme] : (LIGHT[S.cfg.theme] || 'roxo-claro')); if (S.page === 'painel' || S.page === 'config') go(S.page); };
+  S.hw = api('sys:hw').catch(() => ({})); // leva ~2 s: a janela não espera por ela
   try { S.info = await api('sys:info'); } catch { S.info = null; }
   $('#ver').textContent = S.info ? 'v' + S.info.version : '';
   drawProfile();
-  renderBanner();
+  window.afina.on('update:state', drawUpdate);
+  try { drawUpdate(await api('update:state')); } catch { renderBanner(); }
   go('painel');
   if (S.cfg && !S.cfg.seenTour) startTour();
 })();

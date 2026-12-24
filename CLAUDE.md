@@ -28,6 +28,7 @@ src/handlers.js    Todas as chamadas da interface: manutenção, limpeza, RAM, i
                    winget, rede, Defender, perfis, Boost, config
 src/gamewatch.js   Decide quando a cor de um jogo entra e sai (função pura, testada em test/check.js)
 src/clips.js       Clipes: captura (ddagrab) e codificação na GPU em pedaços de 2 s, som à parte, junção ao salvar
+src/update.js      Atualização pelo GitHub Releases (electron-updater): só avisa; baixar e instalar depende do clique
 src/fps.js         FPS opcional via PresentMon (Intel). Sem ele, overlay mostra "—" no FPS
 ps/*.ps1           Scripts PowerShell (somente ASCII! o PS 5.1 lê arquivos sem BOM como ANSI)
 renderer/          index.html + app.js (todas as páginas) + styles.css; overlay.html/overlay.js
@@ -35,6 +36,15 @@ data/apps.json     Lista de apps do winget (id, nome, categoria, código aberto)
 data/gpus.json     Desempenho relativo APROXIMADO das placas (RTX 4090 = 100). Editável
 test/              mock.js (backend falso), ui-test.js (Playwright), check.js
 ```
+
+### Publicar uma versão
+1. Suba `version` no `package.json`, rode `npm run check` e `npm run dist`. Na primeira vez, o `dist` precisa de um terminal como
+   administrador ou do Modo de Desenvolvedor: o electron-builder cria atalhos simbólicos ao extrair as ferramentas.
+2. Anexe à release `v<versão>` do GitHub, de `dist/`: `AfinaPC-Setup-*.exe`, `AfinaPC-Setup-*.exe.blockmap`, `AfinaPC-Portatil-*.exe` e `latest.yml`.
+   Sem o `latest.yml` os apps instalados não enxergam a versão. Rascunho e pré-lançamento não são oferecidos.
+- Instalação em Arquivos de Programas (`perMachine`): o app roda como administrador, então a pasta dele não pode ser gravável por programas comuns.
+- A atualização confere o SHA-512 do `latest.yml`. Sem assinatura, a segurança depende da conta do GitHub (use verificação em duas etapas).
+- `cleanup()` em main.js roda antes de instalar: devolve as cores do jogo e salva a gravação.
 
 ### Regras de segurança (manter)
 - O renderer **nunca** manda comandos: só nomes de chamada da lista em `handlers.js`. Ids de ajuste, apps (winget)
@@ -56,7 +66,13 @@ add({ id, pages: ['windows'], level: 'essential'|'recommended'|'optional', group
 Opcionais: `needs: ['%ProgramFiles%\\...']` (basta um existir) e `min: 22000` (build mínima); fora disso o ajuste aparece como indisponível.
 Serviço aceita `delayed: true` (volta como automático atrasado) e `cfgOff` (modo ao desfazer sem histórico).
 `test/engine.js` aplica e desfaz os ajustes num registro simulado; `npm run check` roda junto e cobra tradução EN/ES de nome, descrição e aviso.
+Desfazer: os valores originais são gravados **antes** de mexer e nunca são trocados por uma segunda aplicação; se algo falhar, o histórico fica.
 Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor anterior gravado; sem histórico, usa `off`.
+
+## Velocidade (não regredir)
+- Nenhuma tela espera leitura lenta: ela abre com a última leitura (`S.seen`, `S.clean`) ou com "Analisando…" e se atualiza depois. Medido: Painel em 0,4 s.
+- Cada PowerShell custa ~200 ms só para abrir: leia em lote. Em `readall.ps1`, registro e COM no lugar de `Get-CimInstance`/`Get-ScheduledTask` (5 s a menos).
+- `syncSampler()` em main.js: o medidor só roda com o overlay ligado ou com a janela à vista numa tela que mostra os números.
 
 ## Sistema visual (redesign v2, "Dark Premium Gaming")
 
@@ -120,4 +136,4 @@ cada página. Pontos com maior chance de ajuste:
 
 ## Próximos passos sugeridos
 - [ ] Testar tudo em Windows 10 e 11 como administrador e corrigir o que falhar.
-- [ ] Assinatura do executável e atualização automática (electron-updater + GitHub Releases).
+- [ ] Assinatura do executável.

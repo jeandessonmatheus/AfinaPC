@@ -17,6 +17,11 @@ Otimizador e mantenedor de Windows **gratuito**, sem conta, sem assinatura, sem 
 - **Overlay de jogo**: CPU, GPU, RAM, temperaturas e FPS (com PresentMon) por cima do jogo, com atalho.
 - **Ferramentas**: teste de mouse, de monitor (movimento, pixels mortos, vazamento de luz), de velocidade, perda de pacotes e comparador de placas de vídeo.
 
+## Baixar
+As versões prontas ficam em [Releases](https://github.com/jeandessonmatheus/AfinaPC/releases): `AfinaPC-Setup` instala e avisa quando sai versão nova; `AfinaPC-Portatil` roda sem instalar e só avisa.
+
+O programa não tem assinatura digital, que é paga. Por isso o Windows pode mostrar o aviso do SmartScreen. Baixe só desta página.
+
 ## Como usar (desenvolvimento)
 1. Instale o [Node.js LTS](https://nodejs.org).
 2. Abra o **PowerShell como Administrador** nesta pasta.
@@ -29,6 +34,8 @@ Otimizador e mantenedor de Windows **gratuito**, sem conta, sem assinatura, sem 
 O FPS usa o PresentMon, ferramenta gratuita da Intel. Use o botão na página Overlay ou coloque o `PresentMon*.exe` em `%APPDATA%\AfinaPC\tools`.
 
 ## Segurança
+O app só acessa a internet para verificar atualizações (GitHub, pode ser desligado em Configurações), nos testes de rede que você inicia e quando instala apps pelo winget.
+
 Tudo o que o app muda fica registrado e pode ser desfeito em **Restauração**. Ele nunca desliga o antivírus nem o Windows Update à força.
 
 Licença: MIT. Ícones: Lucide (ISC). Fonte: Inter (SIL Open Font License).

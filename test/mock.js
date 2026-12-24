@@ -14,6 +14,8 @@
     'input:get': () => ({ mouseSpeed: 10, wheelLines: 3, kbDelay: 1, kbSpeed: 31, dblClick: 500 }), 'input:set': () => ({ mouseSpeed: 10, wheelLines: 3, kbDelay: 1, kbSpeed: 31, dblClick: 500 }),
     'appx:list': () => ({ ok: true, items: [{ name: 'Microsoft.BingNews', label: 'Notícias (Microsoft Start)', rec: true, version: '4.1' }, { name: 'Microsoft.WindowsAlarms', label: 'Alarmes e Relógio', rec: false, version: '11.2' }] }),
     'boost:run': () => { const L = window.__L || {}; ['restore','tweaks','clean','ram'].forEach(s => (L['job:step']||[]).forEach(cb => cb({ job: 'boost', step: s, state: 'done', detail: 'ok' }))); return { at: new Date().toISOString(), results: [{ id: 'a', ok: true, name: 'Desligar Copilot' }, { id: 'b', ok: false, name: 'Widgets', error: 'bloqueado por política' }], freed: 2.1e9, ram: { before: 1e10, after: 1.3e10 }, restore: { ok: true }, needsReboot: true }; },
+    'update:state': () => window.__UPDATE__ || { status: 'idle', version: null, percent: 0, error: null, portable: false, page: 'https://example.com' },
+    'update:check': () => { const u = { status: 'available', version: '1.2.0', percent: 0, error: null, portable: false, page: '' }; (listeners['update:state'] || []).forEach(cb => cb(u)); return u; }, 'update:install': () => true,
     'maint:run': () => ({ ok: true, steps: [] }),
     'cfg:get': () => window.__cfg, 'cfg:set': p => Object.assign(window.__cfg, p, p.overlay ? { overlay: { ...window.__cfg.overlay, ...p.overlay, metrics: { ...window.__cfg.overlay.metrics, ...(p.overlay.metrics || {}) } } } : {}),
     'sys:info': () => ({ hw, admin: false, win: true, packaged: false, version: '1.1.0', user: 'Voce', host: 'PC-TESTE', dataDir: 'C:\\Users\\voce\\AppData\\Roaming\\AfinaPC' }), 'sys:hw': () => hw,

@@ -7,11 +7,12 @@ const U = require('./src/util');
 const { create } = require('./src/handlers');
 const { FpsMeter } = require('./src/fps');
 const { createClips } = require('./src/clips');
+const { createUpdates } = require('./src/update');
 
 app.setName('AfinaPC');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
-let win = null, overlay = null, tray = null, sampler = null, samplerUsers = 0;
+let win = null, overlay = null, tray = null, sampler = null, pageSampler = false;
 let quitting = false, background = null;
 const fps = new FpsMeter();
 const startHidden = process.argv.includes('--hidden');
@@ -22,9 +23,11 @@ function send(ch, p) {
 }
 
 // ───────────── Sampler (CPU/GPU/RAM) ─────────────
-function startSampler() {
-  samplerUsers++;
-  if (sampler || !U.isWin) return;
+// O medidor é um powershell.exe à parte: só roda com o overlay ligado ou com uma tela que mostra os números à vista.
+function syncSampler() {
+  const need = overlayShown || (pageSampler && win && !win.isDestroyed() && win.isVisible() && !win.isMinimized());
+  if (!need && sampler) { sampler.kill(); sampler = null; fps.stop(); }
+  if (!need || sampler || !U.isWin) return;
   const proc = sampler = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', U.psPath('sampler.ps1')], { windowsHide: true });
   let buf = '';
   sampler.stdout.on('data', d => {
@@ -35,10 +38,6 @@ function startSampler() {
     }
   });
   proc.on('exit', () => { if (sampler === proc) sampler = null; });
-}
-function stopSampler() {
-  samplerUsers = Math.max(0, samplerUsers - 1);
-  if (!samplerUsers && sampler) { sampler.kill(); sampler = null; fps.stop(); }
 }
 function onSample(s) {
   const t = os.totalmem(), f = os.freemem();
@@ -110,16 +109,16 @@ function ensureOverlay() {
   overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setIgnoreMouseEvents(true);
   overlay.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
-  overlay.on('closed', () => { overlay = null; overlayShown = false; });
+  overlay.on('closed', () => { overlay = null; overlayShown = false; syncSampler(); });
 }
 function showOverlay(on) {
   if (on === overlayShown) return;
   overlayShown = on;
   if (on) {
     ensureOverlay();
-    const go = () => { if (!overlayShown || !overlay) return; placeOverlay(); overlay.showInactive(); startSampler(); overlay.webContents.send('overlay:settings', overlayCfg()); if (dragging) overlay.webContents.send('overlay:drag', true); };
+    const go = () => { if (!overlayShown || !overlay) return; placeOverlay(); overlay.showInactive(); syncSampler(); overlay.webContents.send('overlay:settings', overlayCfg()); if (dragging) overlay.webContents.send('overlay:drag', true); };
     if (overlay.webContents.isLoading()) overlay.webContents.once('did-finish-load', go); else go();
-  } else if (overlay && !overlay.isDestroyed()) { overlay.hide(); stopSampler(); fps.stop(); }
+  } else if (overlay && !overlay.isDestroyed()) { overlay.hide(); syncSampler(); fps.stop(); }
 }
 function registerKey() {
   globalShortcut.unregisterAll();
@@ -201,7 +200,8 @@ function createWindow() {
   win.on('close', e => {
     if (!quitting && cfgRef && cfgRef.closeToTray && worksInTray(cfgRef)) { e.preventDefault(); win.hide(); }
   });
-  win.on('closed', () => { win = null; });
+  for (const e of ['show', 'hide', 'minimize', 'restore']) win.on(e, syncSampler);
+  win.on('closed', () => { win = null; pageSampler = false; syncSampler(); });
 }
 
 // O que só funciona com o app aberto: com algo disso ligado, fechar a janela deixa o app na bandeja.
@@ -231,7 +231,7 @@ app.whenReady().then(() => {
   U.setDataDir(app.getPath('userData'));
 
   const ctx = {
-    send, isPackaged: app.isPackaged, exePath: process.execPath, version: app.getVersion(),
+    send, isPackaged: app.isPackaged, exePath: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, version: app.getVersion(),
     appDir: app.isPackaged ? path.dirname(process.execPath) : __dirname,
     openExternal: url => shell.openExternal(url),
     showSave: async o => { const r = await dialog.showSaveDialog(win, o); return r.canceled ? null : r.filePath; },
@@ -256,8 +256,8 @@ app.whenReady().then(() => {
   H['overlay:resize'] = (w, h) => { if (overlay && !overlay.isDestroyed()) { const s = [Math.max(80, Math.min(900, Math.ceil(w))), Math.max(40, Math.min(900, Math.ceil(h)))]; if (String(overlay.getSize()) !== String(s)) { overlay.setResizable(true); overlay.setSize(...s); overlay.setResizable(false); } placeOverlay(); } return true; };
   H['overlay:get'] = () => overlayCfg();
   H['overlay:drag'] = on => dragOverlay(!!on);
-  H['sampler:start'] = () => { startSampler(); return true; };
-  H['sampler:stop'] = () => { stopSampler(); return true; };
+  H['sampler:start'] = () => { pageSampler = true; syncSampler(); return true; };
+  H['sampler:stop'] = () => { pageSampler = false; syncSampler(); return true; };
   H['shell:openData'] = () => shell.openPath(U.getDataDir());
   H['shell:openApp'] = () => shell.openPath(ctx.appDir);
   H['shell:copy'] = t => { require('electron').clipboard.writeText(String(t)); return true; };
@@ -290,9 +290,18 @@ app.whenReady().then(() => {
   H['clips:pickFolder'] = async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return clipOutDir(); cfgRef = H['cfg:set']({ clips: { ...cfgRef.clips, folder: r.filePaths[0] } }); return clipOutDir(); };
   H['clips:delete'] = name => { if (!/[\\/]/.test(name) && name.toLowerCase().endsWith('.mp4')) { try { require('fs').unlinkSync(path.join(clipOutDir(), name)); } catch { /* ignora */ } } return listClips(); };
 
+  const updates = createUpdates({
+    // Carregado só no app instalado: fora dele não há o que atualizar.
+    updater: app.isPackaged ? require('electron-updater').autoUpdater : null,
+    portable: !!process.env.PORTABLE_EXECUTABLE_FILE, getCfg: () => cfgRef, send, beforeInstall: cleanup,
+  });
+  H['update:state'] = () => updates.state();
+  H['update:check'] = () => updates.check();
+  H['update:install'] = () => updates.install();
+
   ipcMain.handle('api', async (e, name, ...args) => {
     if (!validSender(e)) throw new Error('Origem não permitida.');
-    const fn = H[name];
+    const fn = Object.hasOwn(H, name) && H[name];
     if (!fn) throw new Error('Chamada desconhecida: ' + name);
     return fn(...args);
   });
@@ -303,15 +312,22 @@ app.whenReady().then(() => {
   if (cfgRef.overlay.enabled) showOverlay(true);
   if (cfgRef.color && cfgRef.color.enabled) H['color:applySaved']().catch(() => {});
   background = ctx.background; background.start();
+  updates.start();
 });
 
+// Antes de sair ou atualizar: devolve as cores do jogo e salva a gravação em curso.
+function cleanup() {
+  quitting = true;
+  const bg = background; background = null;
+  if (!bg) return Promise.resolve();
+  return Promise.race([Promise.all([bg.stop().catch(() => {}), clips.stop().catch(() => {})]), new Promise(r => setTimeout(r, clips.state().recording ? 60000 : 8000))]);
+}
 app.on('before-quit', e => {
   quitting = true;
   if (!background) return;
-  // O Electron não espera promessas ao sair: segura a saída até as cores do jogo voltarem e a gravação em curso ser salva.
+  // O Electron não espera promessas ao sair: segura a saída até a limpeza terminar.
   e.preventDefault();
-  const bg = background; background = null;
-  Promise.race([Promise.all([bg.stop().catch(() => {}), clips.stop().catch(() => {})]), new Promise(r => setTimeout(r, clips.state().recording ? 60000 : 8000))]).then(() => app.quit());
+  cleanup().then(() => app.quit());
 });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); if (sampler) sampler.kill(); clips.kill(); fps.stop(); });
 app.on('window-all-closed', () => { if (quitting || !cfgRef || !cfgRef.overlay.enabled) app.quit(); });

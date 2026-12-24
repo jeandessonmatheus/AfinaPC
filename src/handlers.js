@@ -12,7 +12,7 @@ const watch = require('./gamewatch');
 const { run, ps, psFile } = U;
 
 const DEFAULT_CFG = {
-  theme: 'roxo', uiRev: 2, userName: '', userEmail: '', effects: true, restorePoint: true, closeToTray: true, startWithWindows: false,
+  theme: 'roxo', uiRev: 2, userName: '', userEmail: '', effects: true, restorePoint: true, closeToTray: true, startWithWindows: false, autoUpdate: true,
   ramAuto: false, games: [], gameSettings: {}, lastClean: null, lastBoost: null,
   color: { enabled: false, monitors: {} },
   clips: { seconds: 30, fps: 60, quality: 'equilibrada', audio: true, key: 'Alt+F10', recKey: 'Alt+F9', folder: null },
@@ -46,9 +46,12 @@ function create(ctx) {
   }
 
   // ───────────── Hardware ─────────────
-  let hwCache = null, hwAt = 0;
-  async function hardware(force) {
-    if (!force && hwCache && Date.now() - hwAt < 60000) return hwCache;
+  let hwCache = null, hwAt = 0, hwJob = null;
+  function hardware(force) {
+    if (!force && hwCache && Date.now() - hwAt < 60000) return Promise.resolve(hwCache);
+    return hwJob = hwJob || readHardware().finally(() => { hwJob = null; }); // quem pedir durante a leitura espera a mesma
+  }
+  async function readHardware() {
     const x = await psFile('hardware.ps1');
     const j = U.parseJson(x, null);
     if (j) { hwCache = j; hwAt = Date.now(); }
@@ -177,8 +180,11 @@ function create(ctx) {
   async function walk(p, minAge, del, depth, acc) {
     let st; try { st = await fsp.lstat(p); } catch { return; }
     if (st.isDirectory()) {
-      let ents = []; try { ents = await fsp.readdir(p); } catch { return; }
-      for (const e of ents) await walk(path.join(p, e), minAge, del, depth + 1, acc);
+      let ents = []; try { ents = await fsp.readdir(p, { withFileTypes: true }); } catch { return; }
+      // Arquivos da mesma pasta em paralelo, pastas uma de cada vez: rápido sem abrir milhares de pastas juntas.
+      const go = e => walk(path.join(p, e.name), minAge, del, depth + 1, acc);
+      await Promise.all(ents.filter(e => !e.isDirectory()).map(go));
+      for (const e of ents) if (e.isDirectory()) await go(e);
       if (del && depth > 0) { try { await fsp.rmdir(p); } catch { /* não vazio */ } }
     } else if (Date.now() - st.mtimeMs >= minAge) {
       if (del) { try { await fsp.unlink(p); acc.bytes += st.size; } catch { /* em uso */ } } else acc.bytes += st.size;
@@ -194,11 +200,7 @@ function create(ctx) {
     return parseInt(x.stdout.trim(), 10) || 0;
   }
   async function cleanScan() {
-    const out = [];
-    for (const c of CLEAN) {
-      const bytes = c.special === 'recycle' ? await recycleSize() : await sizeOfCat(c, false);
-      out.push({ id: c.id, name: c.name, desc: c.desc, bytes });
-    }
+    const out = await Promise.all(CLEAN.map(async c => ({ id: c.id, name: c.name, desc: c.desc, bytes: c.special === 'recycle' ? await recycleSize() : await sizeOfCat(c, false) })));
     let free = 0, total = 0;
     try { const s = await fsp.statfs(process.env.SystemDrive ? process.env.SystemDrive + '\\' : 'C:\\'); free = s.bavail * s.bsize; total = s.blocks * s.bsize; } catch { /* sem statfs */ }
     return { items: out, free, total, last: getCfg().lastClean };
@@ -294,6 +296,8 @@ function create(ctx) {
     return { last: U.parseJson(x, null), history: T.history() };
   }
   const appDir = () => ctx.appDir;
+  // A portátil fica numa pasta que qualquer programa altera: liberar no antivírus ou abrir como administrador dali abriria uma porta.
+  const installedOnly = () => { if (process.env.PORTABLE_EXECUTABLE_FILE) throw new Error('Disponível só na versão instalada: a portátil fica numa pasta que outros programas podem alterar.'); };
   async function defStatus() {
     const dir = appDir();
     const x = await ps(`$p=Get-MpPreference; @{ excluded=[bool](@($p.ExclusionPath) -contains '${U.psq(dir)}'); av=@(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct | ForEach-Object { $_.displayName }) } | ConvertTo-Json -Compress`);
@@ -301,6 +305,7 @@ function create(ctx) {
     return { dir, exe: ctx.exePath, excluded: !!j.excluded, av: [].concat(j.av || []) };
   }
   async function defAllow(on) {
+    if (on) installedOnly();
     const dir = U.psq(appDir());
     const x = await ps(on ? `Add-MpPreference -ExclusionPath '${dir}'` : `Remove-MpPreference -ExclusionPath '${dir}'`);
     if (x.code !== 0) throw new Error(x.stderr.trim() || 'O Defender recusou (outro antivírus pode estar no controle).');
@@ -704,6 +709,7 @@ function create(ctx) {
   async function setAutostart(on) {
     if (!ctx.isPackaged) throw new Error('Disponível só no app instalado (não no modo de desenvolvimento).');
     if (on) {
+      installedOnly();
       const x = await run('schtasks', ['/Create', '/TN', 'AfinaPC', '/TR', `"${ctx.exePath}" --hidden`, '/SC', 'ONLOGON', '/RL', 'HIGHEST', '/F']);
       if (x.code !== 0) throw new Error(x.stderr.trim() || 'Não foi possível criar a tarefa (execute como administrador).');
     } else await run('schtasks', ['/Delete', '/TN', 'AfinaPC', '/F']);
@@ -715,7 +721,7 @@ function create(ctx) {
   const H = {
     'cfg:get': () => getCfg(),
     'cfg:set': p => setCfg(p),
-    'sys:info': async () => ({ hw: await hardware(), admin: await U.isAdmin(), win: U.isWin, packaged: ctx.isPackaged, version: ctx.version, user: process.env.USERNAME || '', host: os.hostname(), dataDir: U.getDataDir() }),
+    'sys:info': async () => ({ admin: await U.isAdmin(), win: U.isWin, packaged: ctx.isPackaged, version: ctx.version, user: process.env.USERNAME || '', host: os.hostname(), dataDir: U.getDataDir() }),
     'sys:hw': f => hardware(f),
     'sys:autostart': on => setAutostart(!!on),
     'tweaks:list': page => T.list(page),
