@@ -133,7 +133,8 @@ Rodou no Windows 11 (RX 7600): todas as telas abrem com o backend real e os clip
    Acesso ao Ryzen sempre dentro da trava `Global\Access_PCI`, dividida com outros monitores. Sem o driver, tenta `MSAcpi_ThermalZoneTemperature`, que muitas placas-mãe não têm.
    **Intel não foi testado em PC real.**
 3. `src/fps.js`: ao parar, encerra também a sessão `AfinaPC` do Windows (`logman query -ets` não pode listá-la depois). Teste real, como administrador: `test/fps-live.js`.
-   Com o anti-cheat da EA rodando (Battlefield 6), o Windows nega a captura (código 6) e o overlay mostra "bloqueado". Não contornar: pode punir a conta da pessoa.
+   Com o anti-cheat da EA rodando (Battlefield 6), o Windows nega a captura (código 6) e o overlay usa o FPS do driver da AMD (`AmdFps` em `ps/sampler.ps1`, função ADL2_Adapter_FrameMetrics); em outras marcas mostra "bloqueado".
+   Não forçar a captura nem entrar no processo do jogo: pode punir a conta da pessoa.
 4. `readall.ps1` / `checkup.ps1` / `startup-list.ps1` — conferir saída JSON com 0 ou 1 item (o código já normaliza com `[].concat`).
 5. Detecção de jogos da Epic (`.item` em ProgramData) e da Steam (`libraryfolders.vdf`).
 6. Valores de registro de políticas novas (Paint, Bloco de Notas, Click to Do, Recall) — confirmar nas builds atuais do Windows 11.

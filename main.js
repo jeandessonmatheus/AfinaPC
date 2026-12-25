@@ -43,7 +43,7 @@ function onSample(s) {
   const t = os.totalmem(), f = os.freemem();
   s.ram = Math.round(100 * (1 - f / t)); s.ramUsed = t - f; s.ramTotal = t;
   if (overlayOn()) fps.setTarget(s.fg);
-  s.fps = fps.value;
+  s.fps = fps.read(s.drvFps);
   send('sampler:data', s);
 }
 

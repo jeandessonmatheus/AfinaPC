@@ -61,6 +61,12 @@ class FpsMeter {
     this.value = { fps: Math.round(1000 / avg), ms: Math.round(avg * 10) / 10, low: p99 ? Math.round(1000 / p99) : null };
   }
 
+  // Com a captura negada, vale o FPS que o driver da placa informa (AMD). É uma média: não dá para tirar o 1% low dela.
+  read(drvFps) {
+    if (!(this.value && this.value.blocked && drvFps)) return this.value;
+    return { fps: drvFps, ms: Math.round(10000 / drvFps) / 10, driver: true };
+  }
+
   stop() {
     clearInterval(this.timer); this.timer = null;
     if (this.proc) {

@@ -13,7 +13,7 @@ function render() {
   if (f.blocked && (m.fps || m.frametime || m.low)) items.push(['FPS', 'bloqueado']);
   if (m.fps && !f.blocked) items.push(['FPS', fmt(f.fps)]);
   if (m.frametime && !f.blocked) items.push(['FRAME', f.ms !== undefined ? f.ms + ' ms' : '—']);
-  if (m.low && !f.blocked) items.push(['1% LOW', fmt(f.low)]);
+  if (m.low && !f.blocked && !f.driver) items.push(['1% LOW', fmt(f.low)]);
   if (m.cpu) items.push(['CPU', fmt(s.cpu, '%')]);
   if (m.cpuT) items.push(['CPU °C', fmt(s.cpuT)]);
   if (m.cpuMhz) items.push(['CPU MHz', fmt(s.mhz)]);

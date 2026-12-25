@@ -33,7 +33,7 @@ O programa não tem assinatura digital, que é paga. Por isso o Windows pode mos
 ## Temperatura e FPS no overlay
 A temperatura da CPU depende da placa-mãe. Se ela não informar, o botão na página Overlay instala o PawnIO, driver gratuito que lê direto do processador (Ryzen e Intel).
 
-O FPS usa o PresentMon, ferramenta gratuita da Intel, que já vem com o app. Ele lê eventos do Windows e não entra no processo do jogo. Alguns anti-cheats, como o da EA (Battlefield 6), impedem essa leitura; nesses jogos o overlay mostra "bloqueado", e o AfinaPC não tenta contornar.
+O FPS usa o PresentMon, ferramenta gratuita da Intel, que já vem com o app. Ele lê eventos do Windows e não entra no processo do jogo. Alguns anti-cheats, como o da EA (Battlefield 6), impedem essa leitura. Nesses jogos, em placas AMD, o overlay usa o FPS informado pelo driver (sem o 1% low); nas outras, mostra "bloqueado".
 
 ## Segurança
 O app só acessa a internet para verificar atualizações (GitHub, pode ser desligado em Configurações), nos testes de rede que você inicia e quando instala apps pelo winget.

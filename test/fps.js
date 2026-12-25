@@ -27,9 +27,12 @@ const game = p => p.args[1];
   live[0].stdout.emit('data', 'Application,ProcessID,MsBetweenPresents\r\n' + 'bf6.exe,1,10\r\n'.repeat(99) + 'bf6.exe,1,40\r\nbf6.exe,1,N');
   f.compute();
   assert.deepStrictEqual(f.value, { fps: 97, ms: 10.3, low: 25 });
+  assert.strictEqual(f.read(60).fps, 97, 'a medição completa tem prioridade');
 
   live[0].emit('exit', 6);
   assert.deepStrictEqual([f.value, f.proc], [{ blocked: true }, null], 'captura negada aparece como bloqueada');
+  assert.deepStrictEqual(f.read(144), { fps: 144, ms: 6.9, driver: true }, 'com a captura negada vale o FPS do driver');
+  assert.deepStrictEqual(f.read(null), { blocked: true });
   await wait(600); assert.ok(f.value.blocked, 'e continua assim enquanto o jogo está na frente');
   live = []; f.stop(); assert.strictEqual(f.value, null);
   await f.setTarget('outro'); assert.strictEqual(live.length, 1, 'outro jogo volta a ser medido');

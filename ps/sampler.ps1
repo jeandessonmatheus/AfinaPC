@@ -37,6 +37,33 @@ public static class GpuTemp {
   }
 }
 '@
+# FPS reported by the AMD driver itself (ADL), for games whose anti-cheat denies the Windows capture. No admin needed.
+# shortcut: reads the first display of the first supported adapter; pick the display the game is on if that proves wrong
+$amdFps = $false
+if (Test-Path -LiteralPath "$env:SystemRoot\System32\atiadlxx.dll") {
+  Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class AmdFps {
+  const string Dll = "atiadlxx.dll"; const CallingConvention C = CallingConvention.Cdecl;
+  delegate IntPtr Alloc(int size); static Alloc alloc = Marshal.AllocHGlobal;
+  [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport(Dll, CallingConvention = C)] static extern int ADL2_Main_Control_Create(Alloc cb, int connected, out IntPtr ctx);
+  [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport(Dll, CallingConvention = C)] static extern int ADL2_Adapter_NumberOfAdapters_Get(IntPtr ctx, out int n);
+  [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport(Dll, CallingConvention = C)] static extern int ADL2_Adapter_FrameMetrics_Caps(IntPtr ctx, int adapter, out int supported);
+  [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport(Dll, CallingConvention = C)] static extern int ADL2_Adapter_FrameMetrics_Start(IntPtr ctx, int adapter, int display);
+  [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport(Dll, CallingConvention = C)] static extern int ADL2_Adapter_FrameMetrics_Get(IntPtr ctx, int adapter, int display, out float fps);
+  static IntPtr ctx; static int adapter = -1;
+  public static bool Open() {
+    int n, ok;
+    if (ADL2_Main_Control_Create(alloc, 1, out ctx) != 0 || ADL2_Adapter_NumberOfAdapters_Get(ctx, out n) != 0) return false;
+    for (int i = 0; i < n; i++)
+      if (ADL2_Adapter_FrameMetrics_Caps(ctx, i, out ok) == 0 && ok == 1 && ADL2_Adapter_FrameMetrics_Start(ctx, i, 0) == 0) { adapter = i; return true; }
+    return false;
+  }
+  public static int Read() { float f; return ADL2_Adapter_FrameMetrics_Get(ctx, adapter, 0, out f) == 0 && f > 0 && f < 2000 ? (int)Math.Round(f) : 0; }
+}
+'@
+  try { $amdFps = [AmdFps]::Open() } catch { }
+}
 # Compiling the CPU reader costs about half a second, so only when its driver is there
 $cpuSensor = $false
 if (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'PawnIO\PawnIOLib.dll')) { . "$PSScriptRoot\cputemp.ps1"; $cpuSensor = Open-CpuTemp }
@@ -86,7 +113,9 @@ while ($true) {
     [void][FG]::GetWindowThreadProcessId($h, [ref]$fpid)
     $fg = (Get-Process -Id $fpid -ErrorAction SilentlyContinue).ProcessName
   } catch {}
-  $obj = @{ cpu = [int]$cpu; gpu = $gpu; vram = [int64]$vm.Sum; mhz = [int]$pi.ProcessorFrequency; cpuT = $cpuT; gpuT = $gpuT; gpuW = $gpuW; fg = $fg; disk = $disk; down = $down; up = $up }
+  $drvFps = $null
+  if ($amdFps) { $c = [AmdFps]::Read(); if ($c) { $drvFps = $c } }
+  $obj = @{ drvFps = $drvFps; cpu = [int]$cpu; gpu = $gpu; vram = [int64]$vm.Sum; mhz = [int]$pi.ProcessorFrequency; cpuT = $cpuT; gpuT = $gpuT; gpuW = $gpuW; fg = $fg; disk = $disk; down = $down; up = $up }
   [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
   [Console]::Out.Flush()
   $tick++
