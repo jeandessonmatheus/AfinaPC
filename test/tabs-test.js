@@ -81,7 +81,7 @@ app.whenReady().then(async () => {
   await w.webContents.executeJavaScript("document.querySelectorAll('.modal-bg').forEach(x => x.remove())");
   let bad;
   try { bad = await w.webContents.executeJavaScript(`(${inPage})()`); } catch (e) { bad = ['parou: ' + e.message]; }
-  if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, (await w.webContents.capturePage()).toPNG());
+  if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, Buffer.from((await d.sendCommand('Page.captureScreenshot')).data, 'base64'));
   bad.push(...errors);
   console.log(bad.length ? 'Troca de tela:\n - ' + bad.join('\n - ') : 'Troca de tela com tarefa rodando: OK (simulado).');
   app.exit(bad.length ? 1 : 0);
