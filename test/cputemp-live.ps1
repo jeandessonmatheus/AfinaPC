@@ -1,8 +1,9 @@
 # Real reading test. Run as administrator. Only reads: 5 s idle, 8 s with every core busy, 5 s idle again.
 param([string]$Out = (Join-Path $env:TEMP 'afinapc-cputemp.txt'))
 . "$PSScriptRoot\..\ps\cputemp.ps1"
-$log = New-Object Collections.Generic.List[string]
-function Say($t) { $log.Add($t); Write-Host $t }
+Remove-Item -LiteralPath $Out -ErrorAction SilentlyContinue
+# Saved line by line: closing the window early keeps what was read
+function Say($t) { Add-Content -LiteralPath $Out -Value $t -Encoding ASCII; Write-Host $t }
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(544)
 Say ("CPU: " + (Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0').ProcessorNameString.Trim())
 Say "admin: $admin  driver: $(Test-Path -LiteralPath $pawnDll)  opened: $(Open-CpuTemp)"
@@ -16,5 +17,4 @@ $pool = 1..[Environment]::ProcessorCount | ForEach-Object {
 Take 'load' 8
 $pool | ForEach-Object { [void]$_.p.EndInvoke($_.h); $_.p.Dispose() }
 Take 'after' 5
-$log | Set-Content -LiteralPath $Out -Encoding ASCII
 Start-Sleep 2
