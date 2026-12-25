@@ -101,6 +101,11 @@ const T = require('../src/tweaks');
   const [, [undone]] = await Promise.all([T.applyMany([two]), T.revertMany([two])]);
   must(undone.ok && !T.history().length && !(await T.readStates([T.byId[two]]))[two].on, 'aplicar e desfazer ao mesmo tempo se misturaram');
   saveNone();
+  // Desfazer duas vezes seguidas ("Reverter tudo" e "Desfazer" na linha): o segundo não pode trocar o valor original pelo padrão.
+  const c0 = T.byId[two].regs[0], mine = c0.t === 'REG_DWORD' ? 77 : 'meu'; reg[key(c0.k, c0.n)] = mine;
+  await T.applyMany([two]); await Promise.all([T.revertMany([two]), T.revertMany([two])]);
+  must(reg[key(c0.k, c0.n)] === mine, 'o segundo desfazer apagou o valor original');
+  saveNone();
   assert(!problems.length, 'Desfazer:\n - ' + problems.join('\n - '));
   console.log(`${n} de ${T.C.length} ajustes: aplicar e desfazer OK (simulado).`);
 })().catch(e => { console.error(e.message); process.exit(1); });

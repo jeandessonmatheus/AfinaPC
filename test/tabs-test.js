@@ -49,6 +49,19 @@ async function inPage() {
   await visit('jogos'); await end('profiles:apply');
   must(S.page === 'jogos' && !strip(), 'perfis: terminar puxou de volta para a tela');
 
+  // Sair, terminar longe e voltar: o resultado espera na tela.
+  for (const [id, call, clicks, want] of [['limpeza', 'clean:run', ['Limpar selecionados', 'Limpar'], /Relatório da limpeza/], ['checkup', 'checkup:run', ['Executar check-up'], /Pedem atenção/], ['apps', 'apps:act', ['Atualizar todos', 'Atualizar'], /linha do winget/]]) {
+    slow[call] = 0;
+    await visit(id); for (const c of clicks) await click(c);
+    await visit('config'); emit('job:log', { job: 'apps', text: 'linha do winget' }); await end(call); await visit(id);
+    must(want.test(text()), id + ': resultado se perdeu'); await visit('config');
+  }
+  // Se der erro longe da tela, a volta mostra o motivo.
+  const ok = window.afina.call; let fail;
+  window.afina.call = (n, ...a) => n === 'boost:run' ? new Promise((_, no) => { fail = no; }) : ok(n, ...a);
+  await visit('boost'); await click('Iniciar otimização'); await click('Iniciar'); await visit('config'); fail(new Error('motivo do erro')); await wait(); await visit('boost');
+  must(/motivo do erro/.test(text()), 'boost: o erro sumiu ao voltar'); window.afina.call = ok; await visit('config');
+
   // A tela de uma tarefa que terminou não pode desligar o medidor da tela aberta.
   slow['tweaks:apply'] = 0;
   await visit('gpu'); await click('Aplicar recomendados'); await click('Aplicar');

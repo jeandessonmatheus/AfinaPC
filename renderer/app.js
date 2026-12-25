@@ -78,7 +78,8 @@ function toast(msg, kind = '') {
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, kind === 'bad' ? 9000 : 5000);
 }
 function errMsg(e) { return String((e && e.message) || e).replace(/^Error invoking remote method 'api': (Error: )?/, ''); }
-async function safe(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(errMsg(e), 'bad'); return undefined; } }
+// `box`: onde o erro também fica escrito, para quem estava em outra tela quando ele aconteceu.
+async function safe(fn, okMsg, box) { try { const r = await fn(); if (okMsg) toast(okMsg); return r; } catch (e) { toast(errMsg(e), 'bad'); if (box) box.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), errMsg(e))); return undefined; } }
 
 function modal(title, body, buttons = [{ label: 'Fechar', value: null }]) {
   return new Promise(res => {
@@ -150,7 +151,7 @@ function drawWork() {
   const box = $('#work'); if (!box) return;
   box.replaceChildren(...[...kept.keys()].filter(id => id !== S.page).map(id => {
     const on = work.has(id), label = tr(pageLabel(id));
-    return el('div', { class: 'banner info' }, on ? el('span', { class: 'spin' }) : icon('circle-check'), on ? tf`${label}: em andamento` : tf`${label}: terminou`, btn(on ? 'Ver andamento' : 'Ver resultado', 'sm', () => go(id)));
+    return el('div', { class: 'banner info' }, on ? el('span', { class: 'spin' }) : icon('info'), on ? tf`${label}: em andamento` : tf`${label}: terminou`, btn(on ? 'Ver andamento' : 'Ver resultado', 'sm', () => go(id)));
   }));
   translateTree(box);
 }
@@ -357,7 +358,7 @@ async function go(id, fresh) {
   drawSubnav(id);
   const back = kept.get(id); kept.delete(id); drawWork();
   if (back) {
-    S.view = back.node; S.cleanups = back.cleanups; root.replaceChildren(back.node); $('#main').scrollTop = 0;
+    S.view = back.node; S.cleanups = back.cleanups; translateTree(back.node); root.replaceChildren(back.node); back.node.dispatchEvent(new Event('back')); $('#main').scrollTop = 0;
     back.node.querySelectorAll('.log').forEach(l => { l.scrollTop = l.scrollHeight; });
     return;
   }
@@ -705,7 +706,7 @@ PAGES.boost = async root => {
     if (!(await confirmBox('Iniciar a otimização completa?', 'Os itens marcados serão aplicados agora. Tudo fica registrado e pode ser desfeito em Restauração.', 'Iniciar'))) return;
     reset(); log.clear(); report.replaceChildren();
     await busy(go1, async () => {
-      const r = await safe(() => api('boost:run', opts)); if (!r) return;
+      const r = await safe(() => api('boost:run', opts), null, report); if (!r) return;
       const ok = r.results.filter(x => x.ok), bad = r.results.filter(x => !x.ok);
       report.replaceChildren(card({ style: { marginTop: '14px' } }, cardTitle('list-checks', 'Relatório final', el('span', { class: 'dim small' }, fmtDate(r.at))),
         el('div', { class: 'tiles', style: { margin: '6px 0 12px' } },
@@ -1253,7 +1254,7 @@ PAGES.limpeza = async root => {
     if (!sel.size) return toast('Marque pelo menos uma categoria.', 'warn');
     if (!(await confirmBox('Limpar arquivos', tf`Apagar os arquivos de ${sel.size} categoria(s)? Isso não pode ser desfeito (os arquivos não vão para a Lixeira).`, 'Limpar'))) return;
     await busy(cleanBtn, async () => {
-      const r = await safe(() => api('clean:run', [...sel])); if (!r) return;
+      const r = await safe(() => api('clean:run', [...sel]), null, report); if (!r) return;
       toast('Liberado: ' + fmtB(r.freed));
       report.replaceChildren(card({ style: { marginBottom: '14px' } }, cardTitle('list-checks', 'Relatório da limpeza', el('span', { class: 'count' }, fmtB(r.freed) + ' liberados')),
         el('div', { class: 'rows' }, r.report.map(x => el('div', { class: 'row' }, icon(x.freed ? 'circle-check' : 'circle-alert', 15), el('span', { class: 'grow' }, x.name), el('b', {}, fmtB(x.freed))))),
@@ -1470,6 +1471,7 @@ PAGES.pacotes = async root => {
     pk.forEach((p, i) => { const lost = p.ms < 0; const v = lost ? max : p.ms; c.fillStyle = lost ? col('--bad') : p.ms > 200 ? col('--warn') : col('--accent'); const hh = Math.max(2, ch * v / max); c.fillRect(L + i * bw, 8 + ch - hh, Math.max(1, bw - 1), hh); });
     c.fillStyle = col('--dim'); c.fillText(tr('pacotes ao longo do teste · cor do tema = ok · laranja = atrasado · vermelho = perdido'), L, H - 4);
   }
+  root.addEventListener('back', () => { if (lastRes) draw(lastRes.packets); }); // fora da janela o gráfico não sabe a própria largura
   const startBtn = btn('Iniciar teste', 'primary', null, 'play');
   startBtn.onclick = () => busy(startBtn, async () => {
     const [rate, secs] = prof.split(',').map(Number);
@@ -1486,7 +1488,7 @@ PAGES.pacotes = async root => {
   const routeBtn = btn('Analisar rota', '', null, 'route');
   routeBtn.onclick = () => busy(routeBtn, async () => {
     routeBox.replaceChildren(el('div', { class: 'row muted' }, el('span', { class: 'spin' }), ' Descobrindo a rota e testando cada salto (cerca de 40 s)…'));
-    const r = await safe(() => api('net:route', target)); if (!r) return routeBox.replaceChildren();
+    const r = await safe(() => api('net:route', target), null, routeBox); if (!r) return;
     routeBox.replaceChildren(el('div', { class: 'row th' }, el('span', { style: { width: '50px' } }, 'Salto'), el('span', { class: 'grow' }, 'Endereço'), el('span', { style: { width: '90px' } }, 'Perda'), el('span', { style: { width: '90px' } }, 'Média')),
       ...r.map(h => { const loss = h.sent ? 100 * h.lost / h.sent : 0; return el('div', { class: 'row hl' }, el('span', { style: { width: '50px' } }, h.hop), el('span', { class: 'grow mono' }, h.ip), el('span', { style: { width: '90px', color: loss > 5 ? 'var(--bad)' : loss > 0 ? 'var(--warn)' : '' } }, nf0.format(loss) + '%'), el('span', { style: { width: '90px' } }, h.avg ? nf1.format(h.avg) + ' ms' : '—')); }));
     if (!r.length) routeBox.append(empty('route', 'Não foi possível traçar a rota.'));
@@ -1582,7 +1584,7 @@ PAGES.checkup = async root => {
   const b = btn('Executar check-up', 'primary', null, 'play');
   b.onclick = () => busy(b, async () => {
     box.replaceChildren(el('div', { style: { padding: '16px 20px' } }, Array.from({ length: 6 }, () => el('div', { class: 'sk sk-line', style: { margin: '14px 0', height: '16px' } }))));
-    const r = await safe(() => api('checkup:run')); if (!r) return box.replaceChildren();
+    const r = await safe(() => api('checkup:run'), null, box); if (!r) return;
     const c = s => r.items.filter(i => i.s === s).length;
     const okN = c('ok') + c('info'), warnN = c('warn'), badN = c('bad'); const total = r.items.length || 1;
     sumBox.replaceChildren(card({ style: { display: 'flex', gap: '28px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px' } }, ring(100 * okN / total, `${okN}/${total}`, 'EM ORDEM', 140),

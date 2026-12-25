@@ -966,6 +966,8 @@ async function applyOne(t) {
 
 async function revertOne(t) {
   const entry = hist()[t.id]; const p = entry && entry.prev;
+  // Outra tela já desfez: sem histórico, seguir adiante trocaria o valor original recém-devolvido pelo padrão.
+  if (!entry && !(await readStates([t]))[t.id].on) return { id: t.id, ok: true };
   const errs = [], fail = (what, x) => errs.push(what + ': ' + ((x.stderr || x.stdout).trim() || 'erro'));
   const set = async (c, v) => { const x = await U.regAdd(c.k, c.n, c.t, v); if (x.code !== 0) fail(c.n, x); };
   // Apagar o que já não existe também dá erro: só conta se o valor continuar lá.
