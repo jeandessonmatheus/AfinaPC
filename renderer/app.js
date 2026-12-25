@@ -785,7 +785,7 @@ PAGES.overlay = async root => {
   root.append(head('gauge', 'Overlay de jogo', 'Números do PC por cima do jogo. Funciona com jogos em janela sem bordas (tela cheia exclusiva pode esconder o overlay).'),
     el('div', { class: 'grid two' },
       card({}, cardTitle('monitor-check', 'Prévia com os números reais deste PC'), el('div', { style: { display: 'flex', justifyContent: 'center', padding: '10px 0' } }, preview),
-        el('div', { class: 'small muted' }, 'FPS: a medição liga quando um jogo está em primeiro plano.'),
+        el('div', { class: 'small muted' }, 'FPS: a medição liga quando um jogo está em primeiro plano. Alguns anti-cheats, como o da EA, não deixam medir: nesses jogos aparece "bloqueado".'),
         el('div', { class: 'small muted', style: { marginTop: '12px' } }, cpuSt.driver ? 'Temperatura da CPU: PawnIO encontrado, a leitura é direta no processador.' : 'Temperatura da CPU: muitas placas-mãe não informam. O driver PawnIO (gratuito) lê direto do processador.'), cpuSt.driver ? null : el('div', { style: { marginTop: '8px' } }, cpuBtn),
         el('div', { class: 'small dim', style: { marginTop: '8px' } }, 'Temperatura da GPU: informada pelo driver da placa de vídeo. Consumo em watts: só em placas NVIDIA.')),
       card({}, cardTitle('sliders-horizontal', 'Controle'),

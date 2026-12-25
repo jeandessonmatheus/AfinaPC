@@ -40,7 +40,12 @@ class FpsMeter {
       }
     });
     p.on('error', () => {}); // antivírus pode bloquear: o overlay segue sem FPS
-    p.on('exit', () => { if (this.proc === p) this.proc = null; });
+    p.on('exit', code => {
+      if (this.proc !== p) return; // encerrado por nós, em stop()
+      this.proc = null;
+      // 6 = o Windows negou a captura. Acontece com o anti-cheat da EA rodando; não tentar contornar.
+      if (code === 6) { clearInterval(this.timer); this.value = { blocked: true }; }
+    });
     clearInterval(this.timer);
     this.timer = setInterval(() => this.compute(), 500);
   }

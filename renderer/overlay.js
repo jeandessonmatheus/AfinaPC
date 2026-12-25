@@ -10,9 +10,10 @@ function render() {
   const f = s.fps || {};
   const items = [];
   if (m.game) items.push(['JOGO', fmt(s.fg).replace(/[<>&]/g, '')]);
-  if (m.fps) items.push(['FPS', fmt(f.fps)]);
-  if (m.frametime) items.push(['FRAME', f.ms !== undefined ? f.ms + ' ms' : '—']);
-  if (m.low) items.push(['1% LOW', fmt(f.low)]);
+  if (f.blocked && (m.fps || m.frametime || m.low)) items.push(['FPS', 'bloqueado']);
+  if (m.fps && !f.blocked) items.push(['FPS', fmt(f.fps)]);
+  if (m.frametime && !f.blocked) items.push(['FRAME', f.ms !== undefined ? f.ms + ' ms' : '—']);
+  if (m.low && !f.blocked) items.push(['1% LOW', fmt(f.low)]);
   if (m.cpu) items.push(['CPU', fmt(s.cpu, '%')]);
   if (m.cpuT) items.push(['CPU °C', fmt(s.cpuT)]);
   if (m.cpuMhz) items.push(['CPU MHz', fmt(s.mhz)]);

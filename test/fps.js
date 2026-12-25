@@ -28,6 +28,12 @@ const game = p => p.args[1];
   f.compute();
   assert.deepStrictEqual(f.value, { fps: 97, ms: 10.3, low: 25 });
 
+  live[0].emit('exit', 6);
+  assert.deepStrictEqual([f.value, f.proc], [{ blocked: true }, null], 'captura negada aparece como bloqueada');
+  await wait(600); assert.ok(f.value.blocked, 'e continua assim enquanto o jogo está na frente');
+  live = []; f.stop(); assert.strictEqual(f.value, null);
+  await f.setTarget('outro'); assert.strictEqual(live.length, 1, 'outro jogo volta a ser medido');
+
   f.stop(); await wait(20); assert.deepStrictEqual([live.length, session, f.value], [0, false, null]);
   console.log('FPS: medição OK (simulado).');
   process.exitCode = 0;
