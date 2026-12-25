@@ -33,11 +33,11 @@ O programa não tem assinatura digital, que é paga. Por isso o Windows pode mos
 ## Temperatura e FPS no overlay
 A temperatura da CPU depende da placa-mãe. Se ela não informar, o botão na página Overlay instala o PawnIO, driver gratuito que lê direto do processador (Ryzen e Intel).
 
-O FPS usa o PresentMon, ferramenta gratuita da Intel. Use o botão na página Overlay ou coloque o `PresentMon*.exe` em `%APPDATA%\AfinaPC\tools`.
+O FPS usa o PresentMon, ferramenta gratuita da Intel, que já vem com o app. Ele lê eventos do Windows e não entra no processo do jogo.
 
 ## Segurança
 O app só acessa a internet para verificar atualizações (GitHub, pode ser desligado em Configurações), nos testes de rede que você inicia e quando instala apps pelo winget.
 
 Tudo o que o app muda fica registrado e pode ser desfeito em **Restauração**. Ele nunca desliga o antivírus nem o Windows Update à força.
 
-Licença: MIT. Ícones: Lucide (ISC). Fonte: Inter (SIL Open Font License). Leitura do processador: [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 (LGPL-2.1, sem alterações, em `ps/pawnio`).
+Licença: MIT. Ícones: Lucide (ISC). Fonte: Inter (SIL Open Font License). Leitura do processador: [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 (LGPL-2.1, sem alterações, em `ps/pawnio`). FPS: [PresentMon](https://github.com/GameTechDev/PresentMon) 2.6.1 (MIT, Intel, sem alterações, em `ps/presentmon`).

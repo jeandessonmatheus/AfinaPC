@@ -268,13 +268,6 @@ app.whenReady().then(() => {
     spawn('powershell.exe', ['-NoProfile', '-Command', `Start-Process -FilePath '${q(process.execPath)}'${extra} -Verb RunAs`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     quitting = true; app.quit(); return true;
   };
-  H['fps:status'] = async () => ({ exe: await fps.findExe() });
-  H['fps:install'] = async () => {
-    const r = await U.run('winget', ['install', '--id', 'Intel.PresentMon.Console', '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], { timeout: 180000 });
-    fps.exe = null; fps.stop(); // esquece o jogo atual, para medir sem precisar reabri-lo
-    return { ok: r.code === 0, out: (r.stdout + r.stderr).trim().slice(-500), exe: await fps.findExe() };
-  };
-
   // Temperatura da CPU: driver opcional PawnIO, instalado só pelo clique da pessoa.
   const cpuDriver = () => require('fs').existsSync(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'PawnIO', 'PawnIOLib.dll'));
   H['cputemp:status'] = () => ({ driver: cpuDriver() });

@@ -29,7 +29,7 @@ src/handlers.js    Todas as chamadas da interface: manutenção, limpeza, RAM, i
 src/gamewatch.js   Decide quando a cor de um jogo entra e sai (função pura, testada em test/check.js)
 src/clips.js       Clipes: captura (ddagrab) e codificação na GPU em pedaços de 2 s, som à parte, junção ao salvar
 src/update.js      Atualização pelo GitHub Releases (electron-updater): só avisa; baixar e instalar depende do clique
-src/fps.js         FPS opcional via PresentMon (Intel). Sem ele, overlay mostra "—" no FPS
+src/fps.js         FPS pelo PresentMon 2.6.1 (Intel, MIT), que vai junto em ps/presentmon. Precisa de administrador
 ps/*.ps1           Scripts PowerShell (somente ASCII! o PS 5.1 lê arquivos sem BOM como ANSI)
 renderer/          index.html + app.js (todas as páginas) + styles.css; overlay.html/overlay.js
 data/apps.json     Lista de apps do winget (id, nome, categoria, código aberto)
@@ -132,8 +132,7 @@ Rodou no Windows 11 (RX 7600): todas as telas abrem com o backend real e os clip
    A temperatura da CPU vem de `ps/cputemp.ps1` pelo driver opcional PawnIO (só leitura, precisa de administrador; módulos assinados em `ps/pawnio`, LGPL).
    Acesso ao Ryzen sempre dentro da trava `Global\Access_PCI`, dividida com outros monitores. Sem o driver, tenta `MSAcpi_ThermalZoneTemperature`, que muitas placas-mãe não têm.
    **Intel não foi testado em PC real.**
-3. `src/fps.js` — os argumentos de linha de comando do PresentMon 2.x (`--process_name`, `--output_stdout`...) e o id
-   do winget `Intel.PresentMon.Console` não foram confirmados.
+3. `src/fps.js`: ao parar, encerra também a sessão `AfinaPC` do Windows (`logman query -ets` não pode listá-la depois). Teste real, como administrador: `test/fps-live.js`.
 4. `readall.ps1` / `checkup.ps1` / `startup-list.ps1` — conferir saída JSON com 0 ou 1 item (o código já normaliza com `[].concat`).
 5. Detecção de jogos da Epic (`.item` em ProgramData) e da Steam (`libraryfolders.vdf`).
 6. Valores de registro de políticas novas (Paint, Bloco de Notas, Click to Do, Recall) — confirmar nas builds atuais do Windows 11.
