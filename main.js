@@ -275,6 +275,15 @@ app.whenReady().then(() => {
     return { ok: r.code === 0, out: (r.stdout + r.stderr).trim().slice(-500), exe: await fps.findExe() };
   };
 
+  // Temperatura da CPU: driver opcional PawnIO, instalado só pelo clique da pessoa.
+  const cpuDriver = () => require('fs').existsSync(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'PawnIO', 'PawnIOLib.dll'));
+  H['cputemp:status'] = () => ({ driver: cpuDriver() });
+  H['cputemp:install'] = async () => {
+    const r = await U.run('winget', ['install', '--id', 'namazso.PawnIO', '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], { timeout: 180000 });
+    if (cpuDriver() && sampler) { sampler.kill(); sampler = null; syncSampler(); } // o medidor só procura o driver ao abrir
+    return { ok: r.code === 0, driver: cpuDriver() };
+  };
+
   H['clips:status'] = async () => ({ ffmpeg: await findFfmpeg(), ...clips.state(), outDir: clipOutDir(), cfg: cfgRef.clips });
   H['clips:installFfmpeg'] = async () => {
     const r = await U.run('winget', ['install', '--id', 'Gyan.FFmpeg', '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], { timeout: 300000 });

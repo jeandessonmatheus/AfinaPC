@@ -37,6 +37,9 @@ public static class GpuTemp {
   }
 }
 '@
+# Compiling the CPU reader costs about half a second, so only when its driver is there
+$cpuSensor = $false
+if (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'PawnIO\PawnIOLib.dll')) { . "$PSScriptRoot\cputemp.ps1"; $cpuSensor = Open-CpuTemp }
 $nv = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 $tick = 0; $cpuT = $null; $gpuT = $null; $gpuW = $null; $disk = $null; $prev = $null; $prevAt = $null
 while ($true) {
@@ -63,7 +66,9 @@ while ($true) {
     }
   }
   $prev = $cur; $prevAt = $now
-  if ($tick % 3 -eq 0) {
+  if ($cpuSensor) {
+    $c = [CpuTemp]::Read(); $cpuT = $(if ($c) { $c } else { $null })
+  } elseif ($tick % 3 -eq 0) {
     $z = Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature | Select-Object -First 1
     if ($z) { $cpuT = [math]::Round($z.CurrentTemperature / 10 - 273.15) }
   }

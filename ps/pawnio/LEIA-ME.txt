@@ -1,0 +1,4 @@
+AMDFamily17.bin e IntelMSR.bin são módulos do projeto PawnIO.Modules, versão 0.2.12, sem alterações.
+Autor: namazso. Licença: LGPL-2.1 ou posterior (arquivo COPYING).
+Código-fonte: https://github.com/namazso/PawnIO.Modules/tree/0.2.12
+São assinados pelo autor, e o driver PawnIO recusa módulos alterados. O AfinaPC só lê a temperatura, nunca grava.

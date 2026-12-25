@@ -748,7 +748,7 @@ const OVERLAY_POS = [['tl', 'Canto superior esquerdo'], ['tr', 'Canto superior d
 const OVERLAY_ITEMS = [['game', 'Nome do jogo', 'Jogo'], ['fps', 'FPS', 'Jogo'], ['frametime', 'Tempo de quadro', 'Jogo'], ['low', '1% low', 'Jogo'], ['cpu', 'Uso da CPU', 'CPU'], ['cpuT', 'Temperatura da CPU', 'CPU'], ['cpuMhz', 'Frequência da CPU', 'CPU'], ['gpu', 'Uso da GPU', 'GPU'], ['gpuT', 'Temperatura da GPU', 'GPU'], ['gpuW', 'Consumo da GPU (W)', 'GPU'], ['vram', 'VRAM em uso', 'GPU'], ['ram', 'Uso da RAM', 'Memória']];
 PAGES.overlay = async root => {
   let cfg = (await api('cfg:get')).overlay;
-  const fpsSt = await api('fps:status').catch(() => ({ exe: null }));
+  const [fpsSt, cpuSt] = await Promise.all([api('fps:status').catch(() => ({ exe: null })), api('cputemp:status').catch(() => ({ driver: false }))]);
   const save = async patch => { const c = await api('cfg:set', { overlay: patch }); cfg = c.overlay; S.cfg = c; paint(); };
   const preview = el('div', { style: { background: 'rgba(8,8,23,.9)', borderRadius: '12px', padding: '12px 16px', border: '1px solid rgba(160,32,240,.45)', fontFamily: 'var(--mono)', minWidth: '200px', color: '#fff' } });
   let last = S.lastSample || {};
@@ -775,13 +775,21 @@ PAGES.overlay = async root => {
   });
   S.cleanups.push(() => { if (dragging) api('overlay:drag', false).catch(() => {}); });
   drawPos();
+  const cpuBtn = btn('Instalar leitura da CPU (PawnIO)', 'sm', null, 'download');
+  cpuBtn.onclick = async () => {
+    if (!(await confirmBox('Instalar o PawnIO', 'É um driver gratuito, assinado pela Microsoft, que deixa o AfinaPC ler a temperatura direto do processador. Ele fica instalado no Windows e pode ser removido em Configurações > Aplicativos.', 'Instalar'))) return;
+    const r = await busy(cpuBtn, () => safe(() => api('cputemp:install')));
+    if (r) toast(r.driver ? 'PawnIO instalado. A temperatura da CPU aparece em alguns segundos.' : 'Não foi possível instalar o PawnIO pelo winget.', r.driver ? '' : 'warn');
+    refresh('overlay');
+  };
   const fpsBtn = btn('Instalar suporte de FPS (PresentMon)', 'sm', null, 'download');
   fpsBtn.onclick = () => busy(fpsBtn, async () => { const r = await safe(() => api('fps:install')); if (r) toast(r.exe ? 'Suporte de FPS instalado.' : 'Não foi possível instalar pelo winget. Veja o README para instalar o PresentMon manualmente.', r.exe ? '' : 'warn'); });
   root.append(head('gauge', 'Overlay de jogo', 'Números do PC por cima do jogo. Funciona com jogos em janela sem bordas (tela cheia exclusiva pode esconder o overlay).'),
     el('div', { class: 'grid two' },
       card({}, cardTitle('monitor-check', 'Prévia com os números reais deste PC'), el('div', { style: { display: 'flex', justifyContent: 'center', padding: '10px 0' } }, preview),
         el('div', { class: 'small muted' }, fpsSt.exe ? 'FPS: PresentMon encontrado, a medição liga quando um jogo está em primeiro plano.' : 'FPS: precisa do PresentMon (gratuito, da Intel). Sem ele, o FPS aparece como "—".'), fpsSt.exe ? null : el('div', { style: { marginTop: '8px' } }, fpsBtn),
-        el('div', { class: 'small dim', style: { marginTop: '8px' } }, 'Temperatura da GPU: informada pelo driver da placa de vídeo. Consumo em watts: só em placas NVIDIA. Temperatura da CPU: depende do sensor ACPI da placa-mãe (nem todo PC informa).')),
+        el('div', { class: 'small muted', style: { marginTop: '12px' } }, cpuSt.driver ? 'Temperatura da CPU: PawnIO encontrado, a leitura é direta no processador.' : 'Temperatura da CPU: muitas placas-mãe não informam. O driver PawnIO (gratuito) lê direto do processador.'), cpuSt.driver ? null : el('div', { style: { marginTop: '8px' } }, cpuBtn),
+        el('div', { class: 'small dim', style: { marginTop: '8px' } }, 'Temperatura da GPU: informada pelo driver da placa de vídeo. Consumo em watts: só em placas NVIDIA.')),
       card({}, cardTitle('sliders-horizontal', 'Controle'),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Mostrar o overlay agora')), showSw),
         el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Tecla para ligar/desligar'), el('div', { class: 'small muted' }, 'Funciona com o jogo aberto. Use uma tecla que o jogo não use.')), keyIn),

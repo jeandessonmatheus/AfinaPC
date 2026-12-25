@@ -30,7 +30,9 @@ O programa não tem assinatura digital, que é paga. Por isso o Windows pode mos
 ## Gerar o instalador
 `npm run dist` cria em `dist/` um instalador e uma versão portátil. O app pede permissão de administrador ao abrir, porque mexe em configurações do sistema.
 
-## FPS no overlay
+## Temperatura e FPS no overlay
+A temperatura da CPU depende da placa-mãe. Se ela não informar, o botão na página Overlay instala o PawnIO, driver gratuito que lê direto do processador (Ryzen e Intel).
+
 O FPS usa o PresentMon, ferramenta gratuita da Intel. Use o botão na página Overlay ou coloque o `PresentMon*.exe` em `%APPDATA%\AfinaPC\tools`.
 
 ## Segurança
@@ -38,4 +40,4 @@ O app só acessa a internet para verificar atualizações (GitHub, pode ser desl
 
 Tudo o que o app muda fica registrado e pode ser desfeito em **Restauração**. Ele nunca desliga o antivírus nem o Windows Update à força.
 
-Licença: MIT. Ícones: Lucide (ISC). Fonte: Inter (SIL Open Font License).
+Licença: MIT. Ícones: Lucide (ISC). Fonte: Inter (SIL Open Font License). Leitura do processador: [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12 (LGPL-2.1, sem alterações, em `ps/pawnio`).

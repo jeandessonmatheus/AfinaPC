@@ -129,7 +129,9 @@ Rodou no Windows 11 (RX 7600): todas as telas abrem com o backend real e os clip
 2. `ps/sampler.ps1` — contadores CIM de GPU (`Win32_PerfFormattedData_GPUPerformanceCounters_*`) e temperatura.
    A temperatura da GPU vem do `D3DKMTQueryAdapterInfo` (qualquer marca, sem administrador; testada na RX 7600); com `nvidia-smi`, ele tem prioridade
    porque também dá o consumo em watts. A AMD devolve consumo 0 por essa via.
-   A temperatura da CPU por `MSAcpi_ThermalZoneTemperature` não funciona em muitos PCs; avaliar um driver/biblioteca melhor.
+   A temperatura da CPU vem de `ps/cputemp.ps1` pelo driver opcional PawnIO (só leitura, precisa de administrador; módulos assinados em `ps/pawnio`, LGPL).
+   Acesso ao Ryzen sempre dentro da trava `Global\Access_PCI`, dividida com outros monitores. Sem o driver, tenta `MSAcpi_ThermalZoneTemperature`, que muitas placas-mãe não têm.
+   **Intel não foi testado em PC real.**
 3. `src/fps.js` — os argumentos de linha de comando do PresentMon 2.x (`--process_name`, `--output_stdout`...) e o id
    do winget `Intel.PresentMon.Console` não foram confirmados.
 4. `readall.ps1` / `checkup.ps1` / `startup-list.ps1` — conferir saída JSON com 0 ou 1 item (o código já normaliza com `[].concat`).
