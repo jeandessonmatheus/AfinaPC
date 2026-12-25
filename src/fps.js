@@ -28,14 +28,14 @@ class FpsMeter {
     this.target = name;
     if (!name || IGNORE.has(name)) return;
     const exe = await this.findExe();
-    if (!exe) return;
+    if (!exe || this.target !== name || this.proc) return; // a janela pode ter mudado durante a busca
     this.start(exe, this.mode);
   }
 
   start(exe, mode) {
     const args = mode === 'v2'
-      ? ['--process_name', this.target + '.exe', '--output_stdout', '--stop_existing_session', '--no_console_stats', '--terminate_on_proc_exit']
-      : ['-process_name', this.target + '.exe', '-output_stdout', '-stop_existing_session', '-no_top', '-terminate_on_proc_exit'];
+      ? ['--process_name', this.target + '.exe', '--session_name', 'AfinaPC', '--output_stdout', '--stop_existing_session', '--no_console_stats', '--terminate_on_proc_exit']
+      : ['-process_name', this.target + '.exe', '-session_name', 'AfinaPC', '-output_stdout', '-stop_existing_session', '-no_top', '-terminate_on_proc_exit'];
     const t0 = Date.now();
     let p;
     try { p = spawn(exe, args, { windowsHide: true }); } catch { return; }
@@ -52,7 +52,8 @@ class FpsMeter {
       }
     });
     p.on('exit', code => {
-      if (this.proc === p) this.proc = null;
+      if (this.proc !== p) return; // encerrado por nós, em stop()
+      this.proc = null;
       if (code !== 0 && Date.now() - t0 < 4000 && mode === 'v2') { this.mode = 'v1'; if (this.target) this.start(exe, 'v1'); }
     });
     clearInterval(this.timer);
@@ -73,7 +74,7 @@ class FpsMeter {
   stop() {
     clearInterval(this.timer); this.timer = null;
     if (this.proc) { try { this.proc.kill(); } catch { /* ignora */ } this.proc = null; }
-    this.value = null; this.frames = [];
+    this.value = null; this.frames = []; this.target = '';
   }
 }
 
