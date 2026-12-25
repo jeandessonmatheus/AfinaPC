@@ -1015,12 +1015,16 @@ async function restorePoint(desc) {
   return { ok: true };
 }
 
+// Um ajuste por vez, mesmo com duas telas pedindo: aplicar e desfazer juntos misturariam os valores originais.
+let last = Promise.resolve();
+const turn = fn => { const p = last.then(fn); last = p.catch(() => {}); return p; };
+
 async function applyMany(ids, log = () => {}) {
   const res = [];
   for (const id of ids) {
     const t = byId[id]; if (!t) { res.push({ id, ok: false, error: 'Ajuste desconhecido.' }); continue; }
     log(`Aplicando: ${t.name}…`);
-    try { const x = await applyOne(t); res.push(x); log(x.ok ? '  ✓ pronto' : '  ✗ ' + x.error); } catch (e) { res.push({ id, ok: false, error: e.message }); log('  ✗ ' + e.message); }
+    try { const x = await turn(() => applyOne(t)); res.push(x); log(x.ok ? '  ✓ pronto' : '  ✗ ' + x.error); } catch (e) { res.push({ id, ok: false, error: e.message }); log('  ✗ ' + e.message); }
   }
   return res;
 }
@@ -1030,7 +1034,7 @@ async function revertMany(ids, log = () => {}) {
   for (const id of ids) {
     const t = byId[id]; if (!t) continue;
     log(`Desfazendo: ${t.name}…`);
-    try { const x = await revertOne(t); res.push(x); log(x.ok ? '  ✓ pronto' : '  ✗ ' + x.error); } catch (e) { res.push({ id, ok: false, error: e.message }); log('  ✗ ' + e.message); }
+    try { const x = await turn(() => revertOne(t)); res.push(x); log(x.ok ? '  ✓ pronto' : '  ✗ ' + x.error); } catch (e) { res.push({ id, ok: false, error: e.message }); log('  ✗ ' + e.message); }
   }
   return res;
 }

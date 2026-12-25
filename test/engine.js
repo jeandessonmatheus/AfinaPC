@@ -96,6 +96,11 @@ const T = require('../src/tweaks');
   saveNone();
   const pc = T.C.find(x => x.pc.length); refuse = /\/qh/; [r] = await T.applyMany([pc.id]); refuse = null;
   must(!r.ok && !T.history().length, 'sem conseguir ler a energia atual, o ajuste foi aplicado assim mesmo');
+  // Aplicar numa tela e desfazer em outra ao mesmo tempo: um espera o outro.
+  const two = T.C.find(x => x.regs.length && !x.custom && !x.services.length && !x.tasks.length && !x.pc.length).id;
+  const [, [undone]] = await Promise.all([T.applyMany([two]), T.revertMany([two])]);
+  must(undone.ok && !T.history().length && !(await T.readStates([T.byId[two]]))[two].on, 'aplicar e desfazer ao mesmo tempo se misturaram');
+  saveNone();
   assert(!problems.length, 'Desfazer:\n - ' + problems.join('\n - '));
   console.log(`${n} de ${T.C.length} ajustes: aplicar e desfazer OK (simulado).`);
 })().catch(e => { console.error(e.message); process.exit(1); });

@@ -73,6 +73,7 @@ Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor a
 ## Velocidade (não regredir)
 - Nenhuma tela espera leitura lenta: ela abre com a última leitura (`S.seen`, `S.clean`) ou com "Analisando…" e se atualiza depois. Medido: Painel em 0,4 s.
 - Cada PowerShell custa ~200 ms só para abrir: leia em lote. Em `readall.ps1`, registro e COM no lugar de `Get-CimInstance`/`Get-ScheduledTask` (5 s a menos).
+- Trocar de tela com tarefa rodando: `track()`/`busy()` contam a tarefa e `go()` guarda a tela em `kept`, que volta como estava; a faixa `#work` avisa nas outras telas. Tarefa nova usa `busy()` ou `track()` e, no fim, `refresh(id)` em vez de `go(id)`, para não puxar a pessoa de volta. Teste: `npm run check:tabs`.
 - `syncSampler()` em main.js: o medidor só roda com o overlay ligado ou com a janela à vista numa tela que mostra os números.
 
 ## Sistema visual (redesign v2, "Dark Premium Gaming")

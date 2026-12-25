@@ -80,7 +80,8 @@ function create(ctx) {
     store: { name: 'Reparar a Microsoft Store e o menu Iniciar', desc: 'Registra de novo os dois na sua conta, quando não abrem. Nada é desinstalado.', file: 'fix-store.ps1', confirm: 'A Store e o menu Iniciar fecham durante o reparo e voltam em seguida.' },
     devices: { name: 'Procurar novos aparelhos', desc: 'Faz o Windows detectar de novo pendrives, monitores e webcams que não aparecem.', cmd: 'pnputil /scan-devices' },
   };
-  let activeChild = null, cancelled = false;
+  const children = {}; // tarefa → processo dela
+  let maintId = null, cancelled = false;
 
   function emit(job, text) { send('job:log', { job, text }); }
 
@@ -88,11 +89,11 @@ function create(ctx) {
     return new Promise(resolve => {
       if (!U.isWin) { emit(job, 'Disponível apenas no Windows.\n'); return resolve(-1); }
       const child = spawn('cmd.exe', ['/d', '/s', '/c', `"chcp 65001>nul & ${cmdline}"`], { windowsHide: true, windowsVerbatimArguments: true });
-      activeChild = child;
+      children[job] = child;
       const on = d => emit(job, U.decode(d));
       child.stdout.on('data', on); child.stderr.on('data', on);
       child.on('error', e => { emit(job, 'Erro: ' + e.message + '\n'); resolve(-1); });
-      child.on('close', code => { activeChild = null; resolve(code); });
+      child.on('close', code => { delete children[job]; resolve(code); });
     });
   }
   async function streamProc(job, file, args) {
@@ -100,15 +101,20 @@ function create(ctx) {
       if (!U.isWin) { emit(job, 'Disponível apenas no Windows.\n'); return resolve(-1); }
       let child;
       try { child = spawn(file, args, { windowsHide: true }); } catch (e) { emit(job, 'Erro: ' + e.message + '\n'); return resolve(-1); }
-      activeChild = child;
+      children[job] = child;
       const on = d => emit(job, U.decode(d));
       child.stdout.on('data', on); child.stderr.on('data', on);
       child.on('error', e => { emit(job, 'Erro: ' + e.message + '\n'); resolve(-1); });
-      child.on('close', code => { activeChild = null; resolve(code); });
+      child.on('close', code => { delete children[job]; resolve(code); });
     });
   }
 
   async function maintRun(id) {
+    if (maintId) throw new Error('Já há uma tarefa em andamento.');
+    maintId = id;
+    try { return await maintSteps(id); } finally { maintId = null; }
+  }
+  async function maintSteps(id) {
     cancelled = false;
     const steps = [];
     if (id === 'weekly') {
@@ -139,7 +145,8 @@ function create(ctx) {
   }
   function maintCancel() {
     cancelled = true;
-    if (activeChild && activeChild.pid) run('taskkill', ['/pid', String(activeChild.pid), '/t', '/f']);
+    const c = children[maintId]; // só o da manutenção: pode haver um app sendo instalado em outra tela
+    if (c && c.pid) run('taskkill', ['/pid', String(c.pid), '/t', '/f']);
   }
 
   // ───────────── Limpeza ─────────────

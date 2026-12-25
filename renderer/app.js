@@ -68,8 +68,8 @@ const S = { health: null, cfg: null, info: null, page: 'painel', cleanups: [], h
 onEvt('sampler:data', s => { S.lastSample = s; S.hist.push({ t: Date.now(), cpu: s.cpu, gpu: s.gpu, ram: s.ram, disk: s.disk, temp: s.cpuT || s.gpuT, net: s.down === null || s.down === undefined ? null : s.down + s.up }); if (S.hist.length > 600) S.hist.shift(); });
 onEvt('ram:auto', r => toast(tf`Memória livre: ${fmtB(r.before)} → ${fmtB(r.after)}`));
 onEvt('toast', m => toast(m.msg, m.kind || ''));
-onEvt('clips:saved', () => { if (S.page === 'clipes') go('clipes'); });
-onEvt('clips:state', () => { if (S.page === 'clipes') go('clipes'); });
+onEvt('clips:saved', () => refresh('clipes'));
+onEvt('clips:state', () => refresh('clipes'));
 
 // ───────────── Componentes ─────────────
 function toast(msg, kind = '') {
@@ -133,10 +133,33 @@ function startTour() {
   bg.append(body); document.body.append(bg); draw(); translateTree(bg);
 }
 
+// ───────────── Tarefas em andamento ─────────────
+// Trocar de tela não interrompe nada: a tela com tarefa rodando sai da janela, mas continua viva em `kept` e volta como estava.
+const work = new Map(), kept = new Map(); // tela → quantas tarefas; tela → { node, cleanups }
+const RESULTS = ['boost', 'manut', 'limpeza', 'checkup', 'apps', 'tvel', 'pacotes']; // o resultado fica na tela: espera a pessoa voltar
+const runCleanups = l => { for (const c of l.splice(0)) { try { c(); } catch { /* ignora */ } } };
+async function track(fn) {
+  const id = S.page; work.set(id, (work.get(id) || 0) + 1);
+  try { return await fn(); } finally {
+    if (work.get(id) > 1) work.set(id, work.get(id) - 1);
+    else { work.delete(id); if (kept.has(id) && !RESULTS.includes(id)) { runCleanups(kept.get(id).cleanups); kept.delete(id); } }
+    drawWork();
+  }
+}
+function drawWork() {
+  const box = $('#work'); if (!box) return;
+  box.replaceChildren(...[...kept.keys()].filter(id => id !== S.page).map(id => {
+    const on = work.has(id), label = tr(pageLabel(id));
+    return el('div', { class: 'banner info' }, on ? el('span', { class: 'spin' }) : icon('circle-check'), on ? tf`${label}: em andamento` : tf`${label}: terminou`, btn(on ? 'Ver andamento' : 'Ver resultado', 'sm', () => go(id)));
+  }));
+  translateTree(box);
+}
+// Redesenha a tela só se ela ainda estiver aberta: uma tarefa que termina não puxa a pessoa de volta.
+const refresh = id => { if (S.page === id) go(id, true); };
 async function busy(btn, fn) {
   const kids = [...btn.childNodes]; btn.disabled = true;
   btn.replaceChildren(el('span', { class: 'spin' }), ' ' + btn.textContent.trim());
-  try { return await fn(); } finally { btn.disabled = false; btn.replaceChildren(...kids); }
+  try { return await track(fn); } finally { btn.disabled = false; btn.replaceChildren(...kids); }
 }
 function sw(on, onclick, disabled, tip) {
   const b = el('button', { class: 'sw' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), disabled: !!disabled, 'data-tip': tip || (on ? 'Desligar' : 'Ligar') });
@@ -265,6 +288,7 @@ const NAV = [
   ['ferramentas', 'Ferramentas', 'wand-sparkles', [['ferramentas', 'Todas', 'layout-grid'], ['apps', 'Instalar apps', 'download'], ['defia', 'Defender e IA', 'shield-check'], ['tvel', 'Teste de velocidade', 'wifi'], ['pacotes', 'Perda de pacotes', 'activity'], ['tmouse', 'Teste do mouse', 'mouse-pointer-click'], ['tmonitor', 'Teste de monitor', 'monitor-check'], ['placas', 'Comparar placas', 'chart-column']]],
   ['config', 'Configurações', 'settings'],
 ];
+const pageLabel = id => (((navOf(id)[3] || []).find(([c]) => c === id)) || navOf(id))[1];
 const navOf = id => NAV.find(([p, , , subs]) => p === id || (subs || []).some(([c]) => c === id));
 const TOOLS = [
   ['tmouse', 'Teste do mouse', 'mouse-pointer-click', 'Botões, rodinha, duplo clique e taxa de atualização.'],
@@ -323,14 +347,24 @@ function skeleton() {
   return el('div', {}, el('div', { class: 'sk-head' }, el('div', { class: 'sk', style: { width: '52px', height: '52px', borderRadius: '15px' } }), el('div', { style: { flex: 1 } }, el('div', { class: 'sk sk-line', style: { width: '220px', height: '20px', marginBottom: '10px' } }), el('div', { class: 'sk sk-line', style: { width: '420px', maxWidth: '80%' } }))),
     el('div', { class: 'grid' }, Array.from({ length: 6 }, () => el('div', { class: 'sk', style: { height: '170px' } }))));
 }
-async function go(id) {
-  for (const c of S.cleanups.splice(0)) { try { c(); } catch { /* ignora */ } }
-  S.page = id;
+let navN = 0; // só o último pedido de tela é mostrado
+async function go(id, fresh) {
+  const root = $('#page');
+  if (id === S.page && work.has(id) && S.view && !fresh) return;
+  if (id !== S.page && work.has(S.page) && S.view) kept.set(S.page, { node: S.view, cleanups: S.cleanups.splice(0) });
+  else runCleanups(S.cleanups);
+  S.page = id; S.view = null; const n = ++navN;
   drawSubnav(id);
-  const root = $('#page'); root.replaceChildren(skeleton());
+  const back = kept.get(id); kept.delete(id); drawWork();
+  if (back) {
+    S.view = back.node; S.cleanups = back.cleanups; root.replaceChildren(back.node); $('#main').scrollTop = 0;
+    back.node.querySelectorAll('.log').forEach(l => { l.scrollTop = l.scrollHeight; });
+    return;
+  }
+  root.replaceChildren(skeleton());
   const page = el('div', { class: 'page-enter' });
   try { await PAGES[id](page); } catch (e) { page.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), tf`Erro ao abrir a página: ${errMsg(e)}`)); }
-  if (S.page === id) { translateTree(page); root.replaceChildren(page); $('#main').scrollTop = 0; }
+  if (n === navN) { S.view = page; translateTree(page); root.replaceChildren(page); $('#main').scrollTop = 0; }
 }
 function renderBanner() {
   const b = $('#banner'); b.innerHTML = '';
@@ -360,7 +394,9 @@ function drawUpdate(u) {
   S.update = u; renderBanner();
   const box = S.updateRow; if (box) { box.replaceChildren(el('div', { class: 'grow' }, el('b', {}, tf`Versão ${S.info ? S.info.version : ''}`), el('div', { class: 'small muted' }, updateText(u))), updateBtn(u) || ''); translateTree(box); }
 }
-function startSampler() { api('sampler:start').catch(() => {}); S.cleanups.push(() => api('sampler:stop').catch(() => {})); }
+// Conta as telas que usam o medidor: a que termina em segundo plano não o desliga para a que está aberta.
+let meters = 0;
+function startSampler() { meters++; api('sampler:start').catch(() => {}); S.cleanups.push(() => { if (!--meters) api('sampler:stop').catch(() => {}); }); }
 
 const PAGES = {};
 
@@ -630,7 +666,7 @@ PAGES.meupc = async root => {
     hist.replaceChildren(H.length > 2 ? spark([H.map(x => x.cpu), H.map(x => x.gpu), H.map(x => x.ram)], { h: 130, colors: ['--c-cpu', '--c-gpu', '--c-ram'].map(c => getComputedStyle(document.documentElement).getPropertyValue(c).trim()) }) : el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Coletando dados do monitor de desempenho…'));
   };
   live.append(el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Lendo os sensores…'));
-  root.append(head('monitor', 'Meu PC', 'Ficha do hardware lida do próprio Windows.', btn('Atualizar', '', e => busy(e.currentTarget, async () => { await safe(() => api('sys:hw', true)); go('meupc'); }), 'refresh-cw')),
+  root.append(head('monitor', 'Meu PC', 'Ficha do hardware lida do próprio Windows.', btn('Atualizar', '', e => busy(e.currentTarget, async () => { await safe(() => api('sys:hw', true)); refresh('meupc'); }), 'refresh-cw')),
     card({ style: { marginBottom: '14px' } }, cardTitle('activity', 'Uso em tempo real', el('div', { class: 'legend' }, key('var(--c-cpu)', 'CPU'), key('var(--c-gpu)', 'GPU'), key('var(--c-ram)', 'RAM'))), el('div', { class: 'livebox' }, live, hist)),
     el('div', { class: 'grid two' },
       sec('cpu', 'Processador', [['Modelo', hw.cpu && hw.cpu.name], ['Núcleos', hw.cpu && hw.cpu.cores], ['Threads', hw.cpu && hw.cpu.threads], ['Clock máximo', hw.cpu && hw.cpu.mhz ? hw.cpu.mhz + ' MHz' : '']]),
@@ -774,7 +810,7 @@ async function showDetails(id) {
 }
 async function toggleTweak(t) {
   if (!t.on && t.warn && t.level === 'optional') { const ok = await confirmBox(t.name, t.warn, 'Aplicar mesmo assim'); if (!ok) return false; }
-  const r = await safe(() => api(t.on ? 'tweaks:revert' : 'tweaks:apply', [t.id])); if (!r) return false;
+  const r = await track(() => safe(() => api(t.on ? 'tweaks:revert' : 'tweaks:apply', [t.id]))); if (!r) return false;
   const x = r[0];
   if (x && !x.ok) toast(x.error, 'bad'); else if (!t.on && t.reboot) toast('Aplicado. Vale depois de reiniciar o PC.'); else toast(t.on ? 'Desfeito: ' + t.name : 'Aplicado: ' + t.name);
   return true;
@@ -1042,7 +1078,7 @@ PAGES.perfis = async root => {
     if (!(await confirmBox(tf`Aplicar "${p.name}"?`, txt, p.revert ? 'Confirmar' : 'Aplicar', p.danger ? 'danger' : 'primary'))) return;
     log.clear();
     await busy(b, async () => { const r = await safe(() => api('profiles:apply', p.id || p.name)); if (r) summarize(r.results); });
-    go('perfis');
+    refresh('perfis');
   }
   const builtin = data.builtin.map(p => {
     const b = btn(p.id === 'default' ? 'Restaurar padrão' : 'Aplicar perfil', p.danger ? 'danger' : 'primary', null, p.revert ? 'rotate-ccw' : 'check'); b.style.width = '100%';
@@ -1391,7 +1427,7 @@ PAGES.tvel = async root => {
     return done * 8 / ((performance.now() - t0) / 1000) / 1e6;
   }
   const renderHist = () => histBox.replaceChildren(...(hist.length ? hist.slice(0, 10).map(h => el('div', { class: 'row hl' }, icon('wifi', 16), el('span', { class: 'grow small muted' }, fmtDate(h.at)), el('span', {}, `↓ ${nf1.format(h.down)} Mbps`), el('span', {}, `↑ ${nf1.format(h.up)} Mbps`), el('span', {}, `ping ${nf0.format(h.ping)} ms`), el('span', { class: 'muted' }, `jitter ${nf1.format(h.jitter)} ms`))) : [empty('wifi', 'Nenhum teste feito ainda.')]));
-  start.onclick = async () => {
+  start.onclick = () => track(async () => {
     start.disabled = true; Object.values(T).forEach(v => { v.textContent = '—'; });
     try {
       status.textContent = 'Medindo ping…'; start.textContent = 'PING';
@@ -1407,7 +1443,7 @@ PAGES.tvel = async root => {
       renderHist(); status.textContent = 'Concluído.'; toast('Teste de velocidade concluído.');
     } catch (e) { status.textContent = 'Não foi possível completar o teste: ' + errMsg(e); }
     start.disabled = false; start.textContent = 'INICIAR';
-  };
+  });
   root.append(head('wifi', 'Teste de velocidade', 'Download, upload, ping, variação (jitter) e ping com a conexão carregada, nos servidores públicos de teste da Cloudflare.'),
     card({ style: { display: 'flex', gap: '34px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px' } }, el('div', { style: { padding: '10px' } }, start), el('div', { style: { flex: 1, minWidth: '300px' } }, status,
       el('div', { class: 'tiles' }, tile('down', 'download', 'Download', 'Mbps'), tile('up', 'upload', 'Upload', 'Mbps'), tile('ping', 'timer', 'Ping', 'ms'), tile('jitter', 'activity', 'Jitter', 'ms'), tile('loaded', 'gauge', 'Ping sob carga', 'ms')))),
@@ -1501,19 +1537,19 @@ PAGES.defia = async root => {
   const [st, ai] = await Promise.all([api('def:status').catch(() => null), api('tweaks:list', 'ai')]);
   const onCount = ai.filter(t => t.on).length;
   const allBtn = btn('Remover toda a IA', 'primary', null, 'bot-off');
-  allBtn.onclick = () => busy(allBtn, async () => { const ids = ai.filter(t => !t.on && !t.unavailable && !['ai_apps', 'ai_chrome', 'ai_brave'].includes(t.id)).map(t => t.id); if (!ids.length) return toast('Os bloqueios de IA já estão ativos.'); if (!(await confirmBox('Remover a IA do Windows', tf`${ids.length} bloqueio(s) serão aplicados por política. Dá para desfazer em Restauração.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r); go('defia'); });
+  allBtn.onclick = () => busy(allBtn, async () => { const ids = ai.filter(t => !t.on && !t.unavailable && !['ai_apps', 'ai_chrome', 'ai_brave'].includes(t.id)).map(t => t.id); if (!ids.length) return toast('Os bloqueios de IA já estão ativos.'); if (!(await confirmBox('Remover a IA do Windows', tf`${ids.length} bloqueio(s) serão aplicados por política. Dá para desfazer em Restauração.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r); refresh('defia'); });
   const defCard = st ? card({ style: { marginBottom: '14px' } }, cardTitle('shield-check', 'Liberar o AfinaPC no antivírus', el('span', { class: 'tag ' + (st.excluded ? 'ok' : '') }, st.excluded ? 'Liberado' : 'Não liberado')),
     el('p', { class: 'small muted' }, 'Alguns antivírus bloqueiam mudanças de registro e serviços feitas por otimizadores. Esta opção adiciona só a pasta do AfinaPC às exclusões do Microsoft Defender; o app nunca desliga nem contorna a proteção.'),
     st.av.length ? el('p', { class: 'small' }, tf`Antivírus registrado(s): ${st.av.join(', ')}`) : null, el('p', { class: 'small dim mono' }, tf`Pasta: ${st.dir}`),
     el('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-      btn(st.excluded ? 'Remover a liberação' : 'Liberar no Defender', st.excluded ? '' : 'primary', async e => { if (!st.excluded && !(await confirmBox('Liberar no Defender', 'A pasta do AfinaPC deixará de ser verificada pelo Microsoft Defender. Continuar?', 'Liberar'))) return; await busy(e.currentTarget, () => safe(() => api('def:allow', !st.excluded), st.excluded ? 'Liberação removida.' : 'Pasta liberada no Defender.')); go('defia'); }, 'shield'),
+      btn(st.excluded ? 'Remover a liberação' : 'Liberar no Defender', st.excluded ? '' : 'primary', async e => { if (!st.excluded && !(await confirmBox('Liberar no Defender', 'A pasta do AfinaPC deixará de ser verificada pelo Microsoft Defender. Continuar?', 'Liberar'))) return; await busy(e.currentTarget, () => safe(() => api('def:allow', !st.excluded), st.excluded ? 'Liberação removida.' : 'Pasta liberada no Defender.')); refresh('defia'); }, 'shield'),
       btn('Copiar caminho do app', '', () => safe(() => api('shell:copy', st.exe), 'Caminho copiado.'), 'copy'), btn('Abrir pasta do app', '', () => api('shell:openApp'), 'folder-open'))) : el('div', { class: 'banner' }, icon('triangle-alert'), 'Não foi possível consultar o Defender.');
   root.append(head('shield-check', 'Defender e IA', 'Libere o AfinaPC no antivírus e desligue os recursos de IA do Windows.'), defCard,
     card({ style: { marginBottom: '14px' } }, cardTitle('bot-off', 'Remover a IA do Windows', el('span', { class: 'count' }, tf`${onCount} de ${ai.length} ativos`)),
       el('p', { class: 'small muted' }, 'Desliga por política o Copilot, o Recall, o Clique para Fazer e a IA do Paint, do Bloco de Notas, do Edge e da pesquisa. Tudo fica no histórico e pode ser desfeito em Restauração. A desinstalação dos apps do Copilot fica à parte (não tem desfazer).'),
       el('div', { style: { display: 'flex', gap: '10px' } }, allBtn, btn('Ver na página Windows', '', () => go('windows'), 'app-window'))),
     card({ style: { padding: 0 } }, ai.map(t => el('div', { class: 'row hl' }, el('span', { class: 'dot ' + (t.on ? '' : t.unavailable ? 'off' : 'warn') }), el('div', { class: 'grow' }, el('b', {}, t.name), el('div', { class: 'sub' }, t.desc)), el('span', { class: 'small dim' }, stateText(t)),
-      sw(t.on, async b => { b.disabled = true; if (await toggleTweak(t)) go('defia'); else b.disabled = false; }, t.unavailable)))));
+      sw(t.on, async b => { b.disabled = true; if (await toggleTweak(t)) refresh('defia'); else b.disabled = false; }, t.unavailable)))));
 };
 
 // ───────────── Check-up ─────────────
@@ -1566,7 +1602,7 @@ PAGES.restauracao = async root => {
   const render = h => list.replaceChildren(...(h.length ? h.map(x => el('div', { class: 'row hl' }, icon('check', 16), el('div', { class: 'grow' }, el('b', {}, x.name), el('div', { class: 'sub' }, 'Aplicado em ' + fmtDate(x.at))), el('span', { class: 'tag' }, x.group),
     btn('Desfazer', 'sm', async e => { await busy(e.currentTarget, () => undo(x)); render(await api('tweaks:history')); }, 'rotate-ccw'))) : [empty('history', 'Nenhuma otimização aplicada pelo AfinaPC.')]));
   const mk = btn('Criar ponto agora', '', null, 'save');
-  mk.onclick = () => busy(mk, async () => { const r = await safe(() => api('restore:create')); if (r) toast(r.ok ? 'Ponto de restauração criado.' : r.msg, r.ok ? '' : 'warn'); go('restauracao'); });
+  mk.onclick = () => busy(mk, async () => { const r = await safe(() => api('restore:create')); if (r) toast(r.ok ? 'Ponto de restauração criado.' : r.msg, r.ok ? '' : 'warn'); refresh('restauracao'); });
   const all = btn('Reverter tudo', 'danger', null, 'rotate-ccw');
   all.onclick = async () => { if (!(await confirmBox('Reverter tudo', 'Desfazer todos os ajustes aplicados pelo AfinaPC, voltando os valores originais?', 'Reverter tudo', 'danger'))) return; await busy(all, async () => { const r = await safe(() => api('tweaks:revertAll')); if (r) summarize(r); }); render(await api('tweaks:history')); };
   root.append(head('history', 'Restauração', 'Tudo o que o AfinaPC aplicou pode ser desfeito aqui, voltando os valores que estavam antes.'),
@@ -1613,7 +1649,7 @@ PAGES.config = async root => {
 // ───────────── Início ─────────────
 (async function init() {
   $('#logo').innerHTML = ART.logo;
-  $('#main').append(el('div', { id: 'banner' }), el('div', { id: 'subnav', class: 'subnav' }), el('div', { id: 'page' }));
+  $('#main').append(el('div', { id: 'banner' }), el('div', { id: 'work', role: 'status' }), el('div', { id: 'subnav', class: 'subnav' }), el('div', { id: 'page' }));
   buildNav();
   $('#collapse').replaceChildren(icon('panel-left-close', 17));
   $('#collapse').onclick = () => { const c = $('#app').classList.toggle('collapsed'); $('#collapse').replaceChildren(icon(c ? 'panel-left-open' : 'panel-left-close', 17)); };
