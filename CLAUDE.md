@@ -99,7 +99,7 @@ Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor a
 - Componentes em `app.js`: `head()`, `card()`, `cardTitle()`, `sw()` (switch), `btn()`, `ring()`, `spark()` (gráfico SVG),
   `toast()`, `modal()`/`confirmBox()`, `skeleton()` (carregamento), `empty()`, `searchBox()`, `logBox()`.
 - Transição de página (`.page-enter`), skeleton enquanto carrega, tooltips por `data-tip`, toasts com ícone.
-- Regras do redesign: nada de botão falso ou dado inventado. A "Saúde" do Painel é calculada só com dados reais
+- Regras do redesign: nada de botão falso ou dado inventado. A "Saúde" do Painel cobra só os ajustes que "Otimizar agora" aplica (`basic` em `tweaks:list`) e é calculada só com dados reais
   (ajustes recomendados ativos, espaço em disco, uso de RAM, data da última manutenção) e mostra os critérios.
 
 ### Funções adicionadas no redesign

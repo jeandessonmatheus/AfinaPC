@@ -502,7 +502,7 @@ PAGES.painel = async root => {
     const vols = [].concat(hw.vols || []), vol = vols.find(v => /^C:/i.test(v.id)) || vols[0];
     const freePct = vol && vol.size ? 100 * vol.free / vol.size : null;
     if (vol) M.disk.set(nf0.format(100 - freePct) + '%', 100 - freePct, `${fmtB(vol.size - vol.free)} / ${fmtB(vol.size)}`); else M.disk.na('Sem leitura');
-    const h = S.health = health({ rec: all.filter(t => t.level !== 'optional' && !t.unavailable), freePct, ramPct: 100 * ram.used / ram.total, maintAt: mh[0] && mh[0].at });
+    const h = S.health = health({ rec: all.filter(t => t.basic && !t.unavailable), freePct, ramPct: 100 * ram.used / ram.total, maintAt: mh[0] && mh[0].at });
     drawHealth();
     active.textContent = tf`${all.filter(t => t.on).length} de ${all.length} ajustes ativos`;
     if (shown === JSON.stringify(h)) return;

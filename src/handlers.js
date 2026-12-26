@@ -731,7 +731,12 @@ function create(ctx) {
     'sys:info': async () => ({ admin: await U.isAdmin(), win: U.isWin, packaged: ctx.isPackaged, version: ctx.version, user: process.env.USERNAME || '', host: os.hostname(), dataDir: U.getDataDir() }),
     'sys:hw': f => hardware(f),
     'sys:autostart': on => setAutostart(!!on),
-    'tweaks:list': page => T.list(page),
+    // basic: o que "Otimizar agora" aplica neste PC. A nota do Painel só cobra esses.
+    'tweaks:list': async page => {
+      if (page) return T.list(page);
+      const [l, ids] = await Promise.all([T.list(), basicIds()]);
+      return l.map(t => ({ ...t, basic: ids.includes(t.id) }));
+    },
     'tweaks:details': id => T.details(id),
     'tweaks:apply': async ids => {
       ids = (ids || []).filter(i => T.byId[i]);

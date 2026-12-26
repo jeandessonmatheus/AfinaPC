@@ -4,7 +4,7 @@
   const T = window.__TWEAKS__;
   const st = {};
   const hw = { os: 'Microsoft Windows 11 Pro', build: '26100', arch: '64 bits', cpu: { name: 'AMD Ryzen 5 7600', cores: 6, threads: 12, mhz: 3800 }, gpus: [{ name: 'AMD Radeon RX 7600', driver: '32.0.1', w: 1920, h: 1080, hz: 240 }], mem: [{ cap: 17179869184, speed: 6000, man: 'Kingston', part: 'FURY', slot: 'DIMM1' }, { cap: 8589934592, speed: 6000, man: 'Kingston', part: 'FURY', slot: 'DIMM2' }], board: { man: 'ASUS', product: 'B650M' }, bios: { ver: '1.2' }, disks: [{ model: 'NVMe 512GB', size: 512e9, iface: 'SCSI' }], vols: [{ id: 'C:', size: 475.8e9, free: 250.8e9 }], battery: false };
-  const list = page => T.filter(t => !page || t.pages.includes(page)).map(t => ({ ...t, on: !!st[t.id], unavailable: t.id === 'ai_recall_feature', source: st[t.id] ? 'app' : null }));
+  const list = page => T.filter(t => !page || t.pages.includes(page)).map(t => ({ ...t, basic: t.level === 'essential' || (t.level === 'recommended' && t.group !== 'IA'), on: !!st[t.id], unavailable: t.id === 'ai_recall_feature', source: st[t.id] ? 'app' : null }));
   const H = {
 
     'sys:summary': () => ({ lastBoost: null, lastClean: new Date(Date.now()-864e5).toISOString(), lastTweak: null, applied: Object.keys(st).length }),

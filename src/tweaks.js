@@ -216,7 +216,8 @@ add({ id: 'win_lastaccess', pages: ['windows'], level: 'recommended', group: 'Av
   name: 'Não gravar a data de último acesso',
   desc: 'O NTFS deixa de escrever no disco a cada arquivo aberto só para atualizar a data de acesso.',
   warn: 'Evite se você precisa saber quando cada arquivo foi aberto (auditoria).',
-  regs: [r(LM + 'SYSTEM\\CurrentControlSet\\Control\\FileSystem', 'NtfsDisableLastAccessUpdate', D, 1, 2147483650)] });
+  // O Windows regrava o valor: 1 e 3 são desligado, com ou sem o bit 0x80000000.
+  regs: [{ ...r(LM + 'SYSTEM\\CurrentControlSet\\Control\\FileSystem', 'NtfsDisableLastAccessUpdate', D, 1, 2147483650), also: [3, 0x80000001, 0x80000003] }] });
 
 add({ id: 'win_sysmain', pages: ['windows'], level: 'recommended', group: 'Desempenho', tags: ['FPS'],
   name: 'Desligar o SysMain (Superfetch)',
@@ -869,7 +870,7 @@ const saveHist = h => U.writeJson('applied.json', h);
 
 function regOn(c, v) {
   if (v === null || v === undefined) return false;
-  if (c.t === D) return (Number(v) >>> 0) === (Number(c.on) >>> 0);
+  if (c.t === D) return [c.on, ...(c.also || [])].some(x => (Number(v) >>> 0) === (Number(x) >>> 0));
   return String(v) === c.on;
 }
 

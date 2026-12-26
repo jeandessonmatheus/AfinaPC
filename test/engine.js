@@ -131,6 +131,11 @@ const T = require('../src/tweaks');
     r = await undo(W); must(r.ok && (exists ? reg[dsh] === 1 : !(dsh in reg)), 'Widgets: histórico antigo não foi desfeito');
   }
   delete reg[dsh];
+  // Data de último acesso: o Windows regrava o valor com outros bits. Ímpar é desligado; par é ligado.
+  const la = T.byId.win_lastaccess, lk = key(la.regs[0].k, la.regs[0].n);
+  for (const [v, want] of [[1, true], [3, true], [0x80000001, true], [0x80000003, true], [0, false], [2, false], [0x80000002, false]]) {
+    reg[lk] = v; must((await T.readStates([la]))[la.id].on === want, 'último acesso: leu errado o valor ' + v);
+  }
   // Recall: removido de vez ou esperando reiniciar também é desligado, e desfazer não instala o que não existia.
   const R = 'ai_recall_feature', isOn = async () => (await T.readStates([T.byId[R]]))[R].on;
   for (const s of ['Disabled', 'DisablePending', 'DisabledWithPayloadRemoved']) { recall = s; must(await isOn(), 'Recall: não reconheceu ' + s); }
