@@ -4,7 +4,7 @@ const os = require('os'), fs = require('fs'), path = require('path'), assert = r
 const U = require('../src/util');
 const reg = {}, svc = {}, pwr = {}, key = (k, n) => k + '|' + n, ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
 U.setDataDir(fs.mkdtempSync(path.join(os.tmpdir(), 'afinapc-test-')));
-U.regAdd = async (k, n, t, v) => { reg[key(k, n)] = t === 'REG_DWORD' ? Number(v) : String(v); return ok(); };
+U.regAdd = async (k, n, t, v) => { if (guarded && /\\Dsh$/.test(k)) return no; reg[key(k, n)] = t === 'REG_DWORD' ? Number(v) : String(v); return ok(); };
 U.regDel = async (k, n) => { delete reg[key(k, n)]; return ok(); };
 let plan = '381b4222-f694-41f0-9685-ff5bb260df2e';
 const saveNone = () => U.writeJson('applied.json', {});
@@ -16,6 +16,7 @@ U.run = async (cmd, a) => {
     const v = reg[key(a[1], a[3])]; if (v === undefined) return { code: 1, stdout: '', stderr: '' };
     return ok(typeof v === 'number' ? `    ${a[3]}    REG_DWORD    0x${v.toString(16)}\r\n` : `    ${a[3]}    REG_SZ    ${v}\r\n`);
   }
+  if (cmd === 'winget' && a.includes('9MSSGKG348SP')) widgets = true;
   if (cmd === 'sc' && a[0] === 'config') svc[a[1]] = a[3];
   if (cmd === 'powercfg' && a[0] === '/hibernate') reg[key('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power', 'HibernateEnabled')] = a[1] === 'on' ? 1 : 0;
   if (cmd === 'powercfg' && /^\/set[ad]cvalueindex$/.test(a[0])) (pwr[a[3]] ??= [10, 10])[a[0][4] === 'a' ? 0 : 1] = Number(a[4]);
@@ -24,7 +25,15 @@ U.run = async (cmd, a) => {
   if (cmd === 'powercfg' && a[0] === '/duplicatescheme') return ok('GUID: 22222222-2222-2222-2222-222222222222');
   return ok();
 };
-U.ps = async s => refuse && refuse.test(s) ? no : ok();
+let recall = 'Enabled', widgets = true, guarded = false; // guarded: o Windows protege a política dos Widgets
+U.ps = async s => {
+  if (refuse && refuse.test(s)) return no;
+  if (/Get-WindowsOptionalFeature.*Recall/.test(s)) return ok(recall);
+  if (/Disable-WindowsOptionalFeature.*Recall/.test(s)) recall = 'DisablePending';
+  if (/Enable-WindowsOptionalFeature.*Recall/.test(s)) recall = 'EnablePending';
+  if (/WebExperience/.test(s)) { if (/Remove-AppxPackage/.test(s)) widgets = false; else return ok(widgets ? '1' : '0'); }
+  return ok();
+};
 const MODE = { auto: 'Auto', 'delayed-auto': 'Auto', demand: 'Manual', disabled: 'Disabled' };
 let blind = false; // simula o PowerShell falhando
 U.psFile = async (f, a) => {
@@ -44,7 +53,7 @@ const T = require('../src/tweaks');
   assert.equal(T.dxSet('VRROptimizeEnable=0;', 'SwapEffectUpgradeEnable', '1'), 'VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;');
   assert.equal(T.dxSet('SwapEffectUpgradeEnable=1;', 'SwapEffectUpgradeEnable', null), '');
   // Fora do teste: tarefas agendadas e itens que rodam PowerShell.
-  const skip = t => t.tasks.length || t.post === 'mouse' || (t.custom && !['windowed', 'vrr', 'hibernate'].includes(t.custom));
+  const skip = t => t.tasks.length || t.post === 'mouse' || (t.custom && !['windowed', 'vrr', 'hibernate', 'widgets'].includes(t.custom));
   let n = 0;
   for (const t of T.C.filter(x => !skip(x))) {
     for (const filled of [false, true]) {
@@ -105,6 +114,30 @@ const T = require('../src/tweaks');
   const c0 = T.byId[two].regs[0], mine = c0.t === 'REG_DWORD' ? 77 : 'meu'; reg[key(c0.k, c0.n)] = mine;
   await T.applyMany([two]); await Promise.all([T.revertMany([two]), T.revertMany([two])]);
   must(reg[key(c0.k, c0.n)] === mine, 'o segundo desfazer apagou o valor original');
+  saveNone();
+  // Widgets: política quando o Windows deixa; quando protege, sai o app. Desfazer devolve só o que foi mudado.
+  const dsh = key('HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh', 'AllowNewsAndInterests'), W = 'deb_widgets';
+  const apply = async id => (await T.applyMany([id]))[0], undo = async id => (await T.revertMany([id]))[0];
+  delete reg[dsh]; r = await apply(W); must(r.ok && reg[dsh] === 0 && widgets, 'Widgets: a política bastava');
+  r = await undo(W); must(r.ok && !(dsh in reg) && widgets, 'Widgets: desfazer deixou a política');
+  reg[dsh] = 1; await apply(W); await undo(W); must(reg[dsh] === 1, 'Widgets: o valor original da política se perdeu'); delete reg[dsh];
+  guarded = true; r = await apply(W); must(r.ok && !widgets, 'Widgets: política negada e o app não saiu');
+  refuse = /winget/; r = await undo(W); refuse = null; must(!r.ok && T.history().some(h => h.id === W), 'Widgets: a reinstalação falhou em silêncio');
+  r = await undo(W); must(r.ok && widgets, 'Widgets: desfazer não reinstalou o app');
+  refuse = /Remove-AppxPackage/; r = await apply(W); refuse = null; must(!r.ok && widgets, 'Widgets: as duas vias falharam e informou sucesso');
+  guarded = false; saveNone();
+  for (const [exists, value] of [[false, null], [true, 1]]) { // histórico gravado até a 1.1.4
+    reg[dsh] = 0; U.writeJson('applied.json', { [W]: { at: '', prev: { regs: [{ k: 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh', n: 'AllowNewsAndInterests', exists, value }], services: {}, tasks: {}, pc: [], custom: null } } });
+    r = await undo(W); must(r.ok && (exists ? reg[dsh] === 1 : !(dsh in reg)), 'Widgets: histórico antigo não foi desfeito');
+  }
+  delete reg[dsh];
+  // Recall: removido de vez ou esperando reiniciar também é desligado, e desfazer não instala o que não existia.
+  const R = 'ai_recall_feature', isOn = async () => (await T.readStates([T.byId[R]]))[R].on;
+  for (const s of ['Disabled', 'DisablePending', 'DisabledWithPayloadRemoved']) { recall = s; must(await isOn(), 'Recall: não reconheceu ' + s); }
+  await apply(R); recall = 'DisabledWithPayloadRemoved'; await undo(R); must(recall === 'DisabledWithPayloadRemoved', 'Recall: desfazer instalou o que não existia');
+  U.writeJson('applied.json', { [R]: { at: '', prev: { regs: [], services: {}, tasks: {}, pc: [], custom: null } } });
+  await undo(R); must(recall === 'DisabledWithPayloadRemoved', 'Recall: histórico antigo instalou o que não existia');
+  recall = 'Enabled'; r = await apply(R); must(r.ok, 'Recall: esperar reiniciar virou erro'); await undo(R); must(recall === 'EnablePending', 'Recall: desfazer não reativou');
   saveNone();
   assert(!problems.length, 'Desfazer:\n - ' + problems.join('\n - '));
   console.log(`${n} de ${T.C.length} ajustes: aplicar e desfazer OK (simulado).`);

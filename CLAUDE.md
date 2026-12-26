@@ -54,6 +54,9 @@ test/              mock.js (backend falso), ui-test.js (Playwright), check.js
 - Processos externos com `execFile`/`spawn` e argumentos em array. Strings em PowerShell passam por `U.psq()`.
 - O app nunca desliga o antivírus nem o Windows Update à força; "Liberar no Defender" só exclui a pasta do app.
 
+- A política dos Widgets (`Policies\Microsoft\Dsh`) é protegida pelo driver UCPD do Windows 11, até para administrador. Não contornar (cópia do `reg.exe`, desligar o driver):
+  o ajuste `deb_widgets` tenta a política e, se for recusada, desinstala o pacote de Widgets da conta.
+
 ### Formato de um ajuste (src/tweaks.js)
 ```js
 add({ id, pages: ['windows'], level: 'essential'|'recommended'|'optional', group, tags: ['FPS','INPUT LAG','REDE','PRIVACIDADE','IA','LIMPO'],

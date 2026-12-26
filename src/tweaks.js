@@ -23,8 +23,8 @@ function add(o) {
 // ───────────────────────── DEBLOAT ─────────────────────────
 add({ id: 'deb_widgets', pages: ['debloat'], level: 'essential', group: 'Privacidade', tags: ['LIMPO'],
   name: 'Desligar os Widgets (notícias e interesses)',
-  desc: 'Desativa por política o painel de Widgets, que fica carregando notícias em segundo plano.',
-  regs: [r(LM + 'SOFTWARE\\Policies\\Microsoft\\Dsh', 'AllowNewsAndInterests', D, 0)] });
+  desc: 'Desliga o painel de Widgets, que fica carregando notícias em segundo plano.', min: 22000, custom: 'widgets',
+  warn: 'Se o Windows não deixar mudar essa configuração, o app Widgets é desinstalado desta conta. Desfazer reinstala pela Microsoft Store e precisa de internet.' });
 
 add({ id: 'deb_diagtrack', pages: ['debloat'], level: 'essential', group: 'Privacidade', tags: ['PRIVACIDADE'],
   name: 'Serviço de telemetria (DiagTrack) em Manual',
@@ -815,13 +815,38 @@ const CUSTOM = {
     async apply() { const x = await U.regAdd(this.key + '\\InprocServer32', '', 'REG_SZ', ''); if (x.code !== 0) throw new Error(x.stderr.trim()); },
     async revert() { if (await U.regKeyExists(this.key)) sure(await run('reg', ['delete', this.key, '/f'])); },
   },
-  recallfeature: {
-    async check() {
-      const x = await ps("$f=Get-WindowsOptionalFeature -Online -FeatureName Recall; if($f){ if($f.State -eq 'Disabled'){'1'}else{'0'} } else {'NA'}");
-      if (x.code !== 0 || /NA/.test(x.stdout)) return null; return x.stdout.trim() === '1';
+  // O driver UCPD do Windows 11 recusa gravar esta política, mesmo como administrador. Não contornar: nesse caso sai o app, que a pessoa pode remover.
+  widgets: {
+    key: 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh', name: 'AllowNewsAndInterests',
+    async policy() { const m = (await run('reg', ['query', this.key, '/v', this.name])).stdout.match(/0x([0-9a-f]+)/i); return m ? parseInt(m[1], 16) : null; },
+    async installed() { return sure(await ps("(Get-AppxPackage -Name 'MicrosoftWindows.Client.WebExperience' | Measure-Object).Count")).stdout.trim() !== '0'; },
+    async check() { return await this.policy() === 0 || !(await this.installed()); },
+    async apply() {
+      const value = await this.policy();
+      await U.regAdd(this.key, this.name, D, 0);
+      if (await this.policy() === 0) return { value };
+      const removed = await this.installed();
+      if (removed) sure(await ps("Get-AppxPackage -Name 'MicrosoftWindows.Client.WebExperience' | Remove-AppxPackage -ErrorAction Stop"));
+      return { value, removed };
     },
-    async apply() { const x = await ps('Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart | Out-Null'); if (x.code !== 0) throw new Error(x.stderr.trim() || 'falhou'); },
-    async revert() { sure(await ps('Enable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart | Out-Null')); },
+    async revert(prev, p) {
+      const old = p && p.regs.find(x => x.n === this.name); // histórico gravado até a 1.1.4
+      const value = prev ? prev.value : old && old.exists ? Number(old.value) : null;
+      if (await this.policy() === 0) sure(value === null ? await U.regDel(this.key, this.name) : await U.regAdd(this.key, this.name, D, value));
+      if ((p && !(prev && prev.removed)) || await this.installed()) return;
+      await run('winget', ['install', '--id', '9MSSGKG348SP', '--source', 'msstore', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], { timeout: 300000 });
+      if (!(await this.installed())) throw new Error('Não foi possível reinstalar os Widgets. Instale "Windows Web Experience Pack" pela Microsoft Store.');
+    },
+  },
+  recallfeature: {
+    async state() { const x = await ps("$f=Get-WindowsOptionalFeature -Online -FeatureName Recall; if($f){[string]$f.State}else{'NA'}"); const s = x.stdout.trim(); return x.code !== 0 || !s || s === 'NA' ? null : s; },
+    async check() { const s = await this.state(); return s && /^Disable/.test(s); }, // Disabled, DisablePending (falta reiniciar) ou DisabledWithPayloadRemoved
+    async apply() { const state = await this.state(); sure(await ps('Disable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart | Out-Null')); return { state }; },
+    async revert(prev, p) {
+      // Só reinstala se o Recall estava ligado antes. Histórico até a 1.1.4 não guardava isso: se os arquivos já saíram do Windows, fica como está.
+      if (prev ? /^Disable/.test(prev.state) : p && await this.state() === 'DisabledWithPayloadRemoved') return;
+      sure(await ps('Enable-WindowsOptionalFeature -Online -FeatureName Recall -NoRestart | Out-Null'));
+    },
   },
   copilotapps: {
     async check() { const x = await ps("(Get-AppxPackage -AllUsers | Where-Object { $_.Name -match 'Microsoft.Copilot|Windows.Ai.Copilot' } | Measure-Object).Count"); if (x.code !== 0) return null; return x.stdout.trim() === '0'; },
@@ -1002,7 +1027,7 @@ async function revertOne(t) {
     }
   }
   if (t.pc.length) await run('powercfg', ['/setactive', 'SCHEME_CURRENT']);
-  if (t.custom) { try { await CUSTOM[t.custom].revert(p && p.custom); } catch (e) { errs.push(e.message); } }
+  if (t.custom) { try { await CUSTOM[t.custom].revert(p && p.custom, p); } catch (e) { errs.push(e.message); } }
   if (t.post) await POST[t.post](false);
   if (errs.length) return { id: t.id, ok: false, error: errs.join('; ') }; // o histórico fica, para tentar de novo
   const h = hist(); delete h[t.id]; saveHist(h);

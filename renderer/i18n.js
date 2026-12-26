@@ -146,7 +146,8 @@ window.AFINA_I18N = {
 // Catálogo de ajustes (name / desc / warn) — src/tweaks.js
 Object.assign(window.AFINA_I18N.en, {
   'Desligar os Widgets (notícias e interesses)': 'Turn off Widgets (news and interests)',
-  'Desativa por política o painel de Widgets, que fica carregando notícias em segundo plano.': 'Disables by policy the Widgets panel, which keeps loading news in the background.',
+  'Desliga o painel de Widgets, que fica carregando notícias em segundo plano.': 'Turns off the Widgets panel, which keeps loading news in the background.',
+  'Se o Windows não deixar mudar essa configuração, o app Widgets é desinstalado desta conta. Desfazer reinstala pela Microsoft Store e precisa de internet.': 'If Windows does not allow this setting to change, the Widgets app is uninstalled from this account. Undoing reinstalls it from the Microsoft Store and needs internet.',
   'Serviço de telemetria (DiagTrack) em Manual': 'Telemetry service (DiagTrack) set to Manual',
   'Coloca "Experiências do Usuário Conectado e Telemetria" em Manual e para o serviço.': 'Sets "Connected User Experiences and Telemetry" to Manual and stops the service.',
   'Não deixar o Edge carregado sem uso': 'Do not keep Edge loaded when idle',
@@ -488,7 +489,8 @@ Object.assign(window.AFINA_I18N.es, {
 });
 Object.assign(window.AFINA_I18N.es, {
   'Desligar os Widgets (notícias e interesses)': 'Apagar los Widgets (noticias e intereses)',
-  'Desativa por política o painel de Widgets, que fica carregando notícias em segundo plano.': 'Desactiva por directiva el panel de Widgets, que sigue cargando noticias en segundo plano.',
+  'Desliga o painel de Widgets, que fica carregando notícias em segundo plano.': 'Apaga el panel de Widgets, que sigue cargando noticias en segundo plano.',
+  'Se o Windows não deixar mudar essa configuração, o app Widgets é desinstalado desta conta. Desfazer reinstala pela Microsoft Store e precisa de internet.': 'Si Windows no permite cambiar este ajuste, la app Widgets se desinstala de esta cuenta. Deshacer la reinstala desde Microsoft Store y necesita internet.',
   'Serviço de telemetria (DiagTrack) em Manual': 'Servicio de telemetría (DiagTrack) en Manual',
   'Coloca "Experiências do Usuário Conectado e Telemetria" em Manual e para o serviço.': 'Pone "Experiencias del usuario conectado y telemetría" en Manual y detiene el servicio.',
   'Não deixar o Edge carregado sem uso': 'No dejar Edge cargado sin uso',
@@ -838,6 +840,7 @@ Object.assign(window.AFINA_I18N.en, {
   '⚠ Evite se você ajuda a Microsoft a diagnosticar falhas de propósito.': '⚠ Avoid if you help Microsoft diagnose crashes on purpose.',
   '⚠ Mapas, clima e "Encontrar meu dispositivo" deixam de funcionar.': '⚠ Maps, weather and "Find my device" stop working.',
   '⚠ Só existe em versões recentes do Windows 11; nas outras o estado aparece como indisponível.': '⚠ Only exists in recent Windows 11 builds; on others it shows as unavailable.',
+  '⚠ Se o Windows não deixar mudar essa configuração, o app Widgets é desinstalado desta conta. Desfazer reinstala pela Microsoft Store e precisa de internet.': '⚠ If Windows does not allow this setting to change, the Widgets app is uninstalled from this account. Undoing reinstalls it from the Microsoft Store and needs internet.',
 });
 Object.assign(window.AFINA_I18N.es, {
   'A interface muda na hora. Textos ainda não traduzidos ficam em português.': 'La interfaz cambia al instante. Los textos aún no traducidos quedan en portugués.',
@@ -904,6 +907,7 @@ Object.assign(window.AFINA_I18N.es, {
   '⚠ Evite se você ajuda a Microsoft a diagnosticar falhas de propósito.': '⚠ Evítalo si ayudas a Microsoft a diagnosticar fallos a propósito.',
   '⚠ Mapas, clima e "Encontrar meu dispositivo" deixam de funcionar.': '⚠ Mapas, clima y "Encontrar mi dispositivo" dejan de funcionar.',
   '⚠ Só existe em versões recentes do Windows 11; nas outras o estado aparece como indisponível.': '⚠ Solo existe en versiones recientes de Windows 11; en las demás el estado aparece como no disponible.',
+  '⚠ Se o Windows não deixar mudar essa configuração, o app Widgets é desinstalado desta conta. Desfazer reinstala pela Microsoft Store e precisa de internet.': '⚠ Si Windows no permite cambiar este ajuste, la app Widgets se desinstala de esta cuenta. Deshacer la reinstala desde Microsoft Store y necesita internet.',
 });
 
 // Redesign e frases interpoladas
