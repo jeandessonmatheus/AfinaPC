@@ -73,6 +73,32 @@ async function inPage() {
   // Ajustes mudados por outra tela: a de antes é lida de novo.
   await visit('gpu');
   must([...page().querySelectorAll('.sw.on')].length > 0, 'gpu: tela antiga depois de aplicar');
+  // Nenhuma tela espera leitura lenta: ela abre com a leitura parada e se completa quando os dados chegam.
+  const direct = window.afina.call; let hold = null, change = v => v; const queue = [];
+  window.afina.call = async (n, ...a) => { if (n === hold) await new Promise(res => queue.push(res)); const v = await direct(n, ...a); return n === 'input:get' ? change(v) : v; };
+  const release = async () => { hold = null; queue.splice(0).forEach(f => f()); await wait(); };
+  const opens = async id => await Promise.race([go(id).then(() => true), wait(400).then(() => false)]) && S.page === id && !!page().querySelector('h1');
+  for (const [id, call, want] of [['memoria', 'ram:procs', /chrome/], ['mouse', 'input:get', /Velocidade do ponteiro/], ['teclado', 'input:get', /Atraso de repetição/], ['cores', 'color:get', /Brilho/], ['inicializacao', 'startup:list', /EpicGamesLauncher/],
+    ['defia', 'def:status', /Pasta:/], ['restauracao', 'restore:info', /Último ponto/], ['jogos', 'games:list', /Preparar e jogar/], ['meupc', 'sys:hw', /Placa-mãe/], ['windows', 'tweaks:list', /Saiba mais/], ['gpu', 'tweaks:list', /Saiba mais/], ['debloat', 'tweaks:list', /Detalhes/], ['defia', 'tweaks:list', /Remover o componente Recall/]]) {
+    const at = `${id} (${call})`;
+    await visit('ferramentas'); forget(); if (window.drop || typeof drop === 'function') drop(call);
+    hold = call; must(await opens(id), at + ': a tela esperou a leitura');
+    if (id === 'memoria') must(S.cleanups.length > 0, 'memoria: sair antes da leitura deixa o relógio ligado');
+    if (call === 'tweaks:list') { must(!want.test(text()), at + ': mostrou ajustes sem ler'); forget(); }
+    await release(); must(want.test(text()), at + ': os dados não apareceram');
+    if (call === 'tweaks:list') await wait(900); // a leitura completa volta sozinha
+    await visit('ferramentas'); hold = call;
+    must(await opens(id) && want.test(text()), at + ': a volta não mostrou a última leitura'); await release();
+  }
+  must(getComputedStyle(page().firstElementChild).animationName === 'none', 'a troca de tela tem animação');
+  const speed = () => page().querySelector('.slider-row .val').textContent;
+  change = v => ({ ...v, mouseSpeed: 15 }); await visit('mouse'); await wait();
+  must(speed() === '15', 'mouse: a leitura nova não substituiu a antiga');
+  await visit('ferramentas'); hold = 'input:get'; await go('mouse');
+  page().querySelector('.slider-row input').dispatchEvent(new Event('pointerdown', { bubbles: true })); change = v => ({ ...v, mouseSpeed: 7 }); await release();
+  must(speed() === '15', 'mouse: a leitura redesenhou por cima de quem estava mexendo');
+  change = v => v; await visit('config');
+
   for (const id of Object.keys(PAGES)) { await visit(id); must(!document.querySelector('#page .banner.bad') && page().children.length === 1 && !page().querySelector('.sk-head'), 'tela com erro: ' + id); }
 
   // Deixa uma tarefa rodando na tela, para o print (SHOT=arquivo.png).

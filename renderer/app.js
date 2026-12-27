@@ -4,17 +4,47 @@
 // Estas chamadas mudam os ajustes: a última leitura guardada (S.seen) deixa de valer, mesmo se derem erro.
 const CHANGES = new Set(['tweaks:apply', 'tweaks:revert', 'tweaks:revertAll', 'profiles:apply', 'boost:run', 'games:play']);
 let changeN = 0;
-const forget = () => { changeN++; S.seen = null; };
+const forget = () => { changeN++; S.seen = null; ['input:get', 'startup:list', 'restore:info', 'ram:procs'].forEach(drop); };
+// Chamada que grava → leitura guardada que ela invalida.
+const WRITES = { 'input:set': 'input:get', 'color:apply': 'color:get', 'color:reset': 'color:get', 'color:resetAll': 'color:get', 'startup:toggle': 'startup:list', 'def:allow': 'def:status', 'restore:create': 'restore:info', 'maint:run': 'restore:info',
+  'ram:free': 'ram:procs', 'ram:close': 'ram:procs', 'games:setting': 'games:list', 'games:color': 'games:list', 'games:overlay': 'games:list', 'games:pick': 'games:list', 'games:remove': 'games:list' };
 async function api(n, ...a) {
-  if (!CHANGES.has(n)) return window.afina.call(n, ...a);
-  forget();
-  try { return await window.afina.call(n, ...a); } finally { forget(); }
+  const clean = CHANGES.has(n) ? forget : WRITES[n] ? () => drop(WRITES[n]) : null;
+  if (!clean) return window.afina.call(n, ...a);
+  clean();
+  try { return await window.afina.call(n, ...a); } finally { clean(); }
+}
+// Leituras lentas do Windows: quem pedir durante uma leitura espera a mesma, e a última fica guardada em `last`.
+const last = new Map(), reading = new Map();
+const drop = n => { last.delete(n); reading.delete(n); };
+function read(n, ...a) {
+  if (reading.has(n)) return reading.get(n);
+  const p = api(n, ...a).then(v => { if (reading.get(n) === p) last.set(n, { v, text: JSON.stringify(v) }); return v; }).finally(() => { if (reading.get(n) === p) reading.delete(n); });
+  reading.set(n, p);
+  return p;
+}
+const loading = () => el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Analisando…');
+// Preenche um pedaço da tela sem segurar a abertura dela: mostra a última leitura e redesenha se a nova vier diferente.
+// `draw` devolve o conteúdo de `box` ou desenha por conta própria. Quem já está mexendo ali não é interrompido.
+function live(n, box, draw) {
+  const old = last.get(n); let used = false;
+  const show = v => { const c = draw(v); if (c) box.replaceChildren(...[].concat(c)); };
+  if (old) show(old.v); else box.replaceChildren(loading());
+  for (const e of ['pointerdown', 'keydown']) box.addEventListener(e, () => { used = true; });
+  const get = () => read(n).then(v => {
+    const now = last.get(n), valid = now && now.v === v;
+    if (old) { if (valid && !used && now.text !== old.text) show(v); } else if (valid) show(v); else return get(); // algo mudou no meio: lê de novo
+  });
+  get().catch(e => { if (old) toast(errMsg(e), 'bad'); else box.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), errMsg(e))); });
 }
 // Leitura completa. Se algo mudou no meio do caminho, ela não é guardada.
-async function readAll() {
-  const n = changeN, data = await Promise.all([api('tweaks:list'), api('sys:hw')]);
-  if (n === changeN) S.seen = { data, at: new Date().toISOString() };
-  return data;
+let allJob = null;
+function readAll() {
+  const n = changeN;
+  if (allJob && allJob.n === n) return allJob.p;
+  const job = { n, p: Promise.all([api('tweaks:list'), read('sys:hw')]).then(data => { if (n === changeN) S.seen = { data, at: new Date().toISOString() }; return data; }).finally(() => { if (allJob === job) allJob = null; }) };
+  allJob = job;
+  return job.p;
 }
 const onEvt = (e, cb) => window.afina.on(e, cb);
 const $ = (s, r = document) => r.querySelector(s);
@@ -357,15 +387,17 @@ async function go(id, fresh) {
   S.page = id; S.view = null; const n = ++navN;
   drawSubnav(id);
   const back = kept.get(id); kept.delete(id); drawWork();
+  root.inert = !back; // a tela de saída continua à vista por um instante, mas não aceita cliques
   if (back) {
     S.view = back.node; S.cleanups = back.cleanups; translateTree(back.node); root.replaceChildren(back.node); back.node.dispatchEvent(new Event('back')); $('#main').scrollTop = 0;
     back.node.querySelectorAll('.log').forEach(l => { l.scrollTop = l.scrollHeight; });
     return;
   }
-  root.replaceChildren(skeleton());
-  const page = el('div', { class: 'page-enter' });
+  const wait = setTimeout(() => { if (n === navN) root.replaceChildren(skeleton()); }, 120); // tela rápida não pisca o esqueleto
+  const page = el('div');
   try { await PAGES[id](page); } catch (e) { page.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), tf`Erro ao abrir a página: ${errMsg(e)}`)); }
-  if (n === navN) { S.view = page; translateTree(page); root.replaceChildren(page); $('#main').scrollTop = 0; }
+  clearTimeout(wait);
+  if (n === navN) { root.inert = false; S.view = page; translateTree(page); root.replaceChildren(page); $('#main').scrollTop = 0; }
 }
 function renderBanner() {
   const b = $('#banner'); b.innerHTML = '';
@@ -463,8 +495,7 @@ function coverTile(g, cls, ...kids) {
   }).catch(() => {});
   return t;
 }
-async function gamesCard(box) {
-  const games = await api('games:list').catch(() => []);
+function gamesCard(box, games) {
   if (!games.length) return box.replaceChildren(el('div', { class: 'loadline' }, icon('gamepad-2', 28), el('div', {}, 'Nenhum jogo encontrado.'), btn('Adicionar jogo', 'sm', () => go('jogos'), 'folder-open')));
   let pg = 0; const pages = Math.ceil(games.length / 4);
   const draw = () => box.replaceChildren(el('div', { class: 'covers' }, games.slice(pg * 4, pg * 4 + 4).map(g => {
@@ -527,7 +558,7 @@ PAGES.painel = async root => {
   S.cleanups.push(() => { removeEventListener('online', drawOnline); removeEventListener('offline', drawOnline); clearInterval(clock); });
 
   const quick = (page, l, ic, c) => { const b = el('button', { onclick: () => go(page) }, icon(ic, 25), el('span', {}, l), icon('chevron-right', 15)); b.style.setProperty('--qc', c); return b; };
-  const games = el('div', {}, el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Procurando seus jogos…'));
+  const games = el('div');
   const tip = TIPS[Math.floor(Date.now() / 86400000) % TIPS.length];
   const done = (at2, label, page) => check(!!at2, label, at2 ? ago(at2) : tr('ainda não foi feita'), page);
 
@@ -547,7 +578,7 @@ PAGES.painel = async root => {
         el('div', { class: 'ttl' }, el('h2', {}, 'Histórico do seu PC'), active),
         el('div', { class: 'items' }, done(sum.lastBoost, 'Otimização completa', 'boost'), done(sum.lastClean, 'Limpeza de arquivos', 'limpeza'), done(mh[0] && mh[0].at, 'Manutenção do Windows', 'manut')),
         arrowBtn('Ver histórico', 'primary huge', () => go('restauracao'), 'history'))));
-  gamesCard(games);
+  live('games:list', games, l => gamesCard(games, l));
   if (S.seen) analyse(S.seen.data);
   readAll().then(data => { analyse(data); drawWhen(); })
     .catch(e => { if (!S.seen && S.page === 'painel') greet.textContent = active.textContent = when.textContent = tr('Não foi possível analisar.'); toast(errMsg(e), 'bad'); });
@@ -636,8 +667,8 @@ PAGES.memoria = async root => {
     };
     return b;
   };
-  async function refreshProcs() {
-    const procs = await api('ram:procs');
+  const refreshProcs = async () => drawProcs(await read('ram:procs'));
+  function drawProcs(procs) {
     const max = Math.max(1, ...procs.map(p => p.ws));
     list.replaceChildren(el('div', { class: 'row th' }, el('span', { class: 'grow' }, 'Programa'), el('span', { style: { width: '30%' } }, ''), el('span', { style: { width: '80px', textAlign: 'right' } }, 'Processos'), el('span', { style: { width: '100px', textAlign: 'right' } }, 'Memória'), el('span', { style: { width: '34px' } })),
       ...procs.map(p => el('div', { class: 'row hl' }, el('span', { class: 'logo', style: { background: hashColor(p.name), width: '28px', height: '28px', fontSize: '11px' } }, initials(p.name)), el('b', { class: 'grow' }, p.name), el('div', { class: 'bar', style: { width: '30%' } }, el('i', { style: { width: (100 * p.ws / max) + '%' } })), el('span', { class: 'muted', style: { width: '80px', textAlign: 'right' } }, p.count), el('b', { style: { width: '100px', textAlign: 'right' } }, fmtB(p.ws)), el('span', { style: { width: '34px' } }, p.can ? closeBtn(p.name) : null))));
@@ -645,42 +676,46 @@ PAGES.memoria = async root => {
   }
   const freeBtn = btn('Otimizar memória', 'primary', null, 'zap');
   freeBtn.onclick = () => busy(freeBtn, async () => { const r = await safe(() => api('ram:free')); if (r) toast(tf`Memória livre: ${fmtB(r.before)} → ${fmtB(r.after)}`); paint(await api('ram:info')); await refreshProcs(); });
-  root.append(head('memory-stick', 'Memória', 'Uso da RAM agora, histórico da sessão e os programas que mais consomem. "Otimizar memória" esvazia a memória de trabalho dos processos sem fechar nada.', btn('Atualizar', '', () => go('memoria'), 'refresh-cw'), freeBtn),
+  root.append(head('memory-stick', 'Memória', 'Uso da RAM agora, histórico da sessão e os programas que mais consomem. "Otimizar memória" esvazia a memória de trabalho dos processos sem fechar nada.', btn('Atualizar', '', () => { drop('ram:procs'); go('memoria'); }, 'refresh-cw'), freeBtn),
     card({ style: { display: 'flex', gap: '28px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px' } }, ringBox, legend, chart),
     card({ style: { marginBottom: '14px' } }, el('div', { class: 'setrow' }, el('div', { class: 'grow' }, el('b', {}, 'Otimizar sozinha acima de 85%'), el('div', { class: 'small muted' }, 'Confere o uso a cada 5 segundos e age no máximo uma vez a cada 10 minutos. O programa em primeiro plano, como o jogo, fica de fora. Precisa do AfinaPC aberto, mesmo que na bandeja.')),
       sw(S.cfg.ramAuto, async b => { const c = await safe(() => api('cfg:set', { ramAuto: !S.cfg.ramAuto })); if (!c) return; S.cfg = c; b.classList.toggle('on', c.ramAuto); b.setAttribute('aria-checked', String(c.ramAuto)); b.dataset.tip = tr(c.ramAuto ? 'Desligar' : 'Ligar'); }))),
     sectionTitle('Processos que mais consomem memória'), card({ style: { padding: 0 } }, list),
     el('p', { class: 'small dim' }, 'Liberar a memória de trabalho é seguro: o Windows devolve as páginas aos programas conforme eles precisarem.'));
-  paint(await api('ram:info')); await refreshProcs();
   const t = setInterval(async () => paint(await api('ram:info')), 2000);
   S.cleanups.push(() => clearInterval(t));
+  live('ram:procs', list, drawProcs);
+  paint(await api('ram:info'));
 };
 
 // ───────────── Meu PC ─────────────
 PAGES.meupc = async root => {
-  const hw = await (S.hw = api('sys:hw'));
   const sec = (ic, title, rows) => card({ class: 'card hover' }, cardTitle(ic, title), el('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v === undefined || v === null || v === '' ? '—' : String(v))])));
-  const mem = [].concat(hw.mem || []), gpus = [].concat(hw.gpus || []), disks = [].concat(hw.disks || []), vols = [].concat(hw.vols || []);
-  const live = el('div', { class: 'live' }), hist = el('div', { class: 'grow' });
+  const now = el('div', { class: 'live' }), hist = el('div', { class: 'grow' }), parts = el('div', { class: 'grid two' });
   const key = (c, l) => el('span', {}, el('i', { style: { background: c } }), l);
   const paint = s => {
     if (!s) return;
     const g = (l, pct, small) => el('div', {}, ring(pct || 0, nf0.format(pct || 0) + '%', small || l, 128), el('b', {}, l));
-    live.replaceChildren(g('CPU', s.cpu, s.cpuT ? s.cpuT + ' °C' : s.mhz ? nf1.format(s.mhz / 1000) + ' GHz' : ''), g('GPU', s.gpu, s.gpuT ? s.gpuT + ' °C' : s.vram ? nf1.format(s.vram / 1073741824) + ' GB' : ''), g('RAM', s.ram, nf1.format(s.ramUsed / 1073741824) + ' GB'));
+    now.replaceChildren(g('CPU', s.cpu, s.cpuT ? s.cpuT + ' °C' : s.mhz ? nf1.format(s.mhz / 1000) + ' GHz' : ''), g('GPU', s.gpu, s.gpuT ? s.gpuT + ' °C' : s.vram ? nf1.format(s.vram / 1073741824) + ' GB' : ''), g('RAM', s.ram, nf1.format(s.ramUsed / 1073741824) + ' GB'));
     const H = S.hist.slice(-120);
     hist.replaceChildren(H.length > 2 ? spark([H.map(x => x.cpu), H.map(x => x.gpu), H.map(x => x.ram)], { h: 130, colors: ['--c-cpu', '--c-gpu', '--c-ram'].map(c => getComputedStyle(document.documentElement).getPropertyValue(c).trim()) }) : el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Coletando dados do monitor de desempenho…'));
   };
-  live.append(el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Lendo os sensores…'));
-  root.append(head('monitor', 'Meu PC', 'Ficha do hardware lida do próprio Windows.', btn('Atualizar', '', e => busy(e.currentTarget, async () => { await safe(() => api('sys:hw', true)); refresh('meupc'); }), 'refresh-cw')),
-    card({ style: { marginBottom: '14px' } }, cardTitle('activity', 'Uso em tempo real', el('div', { class: 'legend' }, key('var(--c-cpu)', 'CPU'), key('var(--c-gpu)', 'GPU'), key('var(--c-ram)', 'RAM'))), el('div', { class: 'livebox' }, live, hist)),
-    el('div', { class: 'grid two' },
+  now.append(el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Lendo os sensores…'));
+  root.append(head('monitor', 'Meu PC', 'Ficha do hardware lida do próprio Windows.', btn('Atualizar', '', e => busy(e.currentTarget, async () => { drop('sys:hw'); const r = await safe(() => read('sys:hw', true)); if (r) S.hw = Promise.resolve(r); refresh('meupc'); }), 'refresh-cw')),
+    card({ style: { marginBottom: '14px' } }, cardTitle('activity', 'Uso em tempo real', el('div', { class: 'legend' }, key('var(--c-cpu)', 'CPU'), key('var(--c-gpu)', 'GPU'), key('var(--c-ram)', 'RAM'))), el('div', { class: 'livebox' }, now, hist)),
+    parts);
+  live('sys:hw', parts, hw => {
+    const mem = [].concat(hw.mem || []), gpus = [].concat(hw.gpus || []), disks = [].concat(hw.disks || []), vols = [].concat(hw.vols || []);
+    return [
       sec('cpu', 'Processador', [['Modelo', hw.cpu && hw.cpu.name], ['Núcleos', hw.cpu && hw.cpu.cores], ['Threads', hw.cpu && hw.cpu.threads], ['Clock máximo', hw.cpu && hw.cpu.mhz ? hw.cpu.mhz + ' MHz' : '']]),
       sec('circuit-board', 'Placa de vídeo', gpus.length ? gpus.flatMap((g, i) => [[gpus.length > 1 ? tf`Placa ${i + 1}` : 'Modelo', g.name], ['Driver', g.driver], ['Tela', g.w ? `${g.w}×${g.h} @ ${g.hz} Hz` : '']]) : [['Modelo', '']]),
       sec('memory-stick', 'Memória RAM', [['Total', fmtB(mem.reduce((a, m) => a + (Number(m.cap) || 0), 0))], ['Pentes', mem.length], ...mem.map(m => [m.slot || 'Pente', `${fmtB(m.cap)} · ${m.speed || '?'} MHz · ${m.man || ''} ${m.part || ''}`])]),
       sec('layout-grid', 'Placa-mãe e BIOS', [['Placa-mãe', hw.board ? `${hw.board.man || ''} ${hw.board.product || ''}` : ''], ['BIOS', hw.bios ? hw.bios.ver : ''], ['Bateria', hw.battery ? 'Sim (notebook)' : 'Não']]),
       card({ class: 'card hover' }, cardTitle('hard-drive', 'Armazenamento'), disks.map(d => el('div', { class: 'small', style: { marginBottom: '6px' } }, el('b', {}, d.model), el('span', { class: 'muted' }, ` · ${fmtB(d.size)} · ${d.iface || ''}`))),
         vols.map(v => el('div', { style: { marginTop: '10px' } }, el('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '13px' } }, el('b', {}, 'Unidade ' + v.id), el('span', { class: 'muted' }, tf`${fmtB(v.free)} livres de ${fmtB(v.size)}`)), el('div', { class: 'bar', style: { marginTop: '6px' } }, el('i', { style: { width: (100 * (1 - v.free / v.size)) + '%' } }))))),
-      sec('app-window', 'Sistema operacional', [['Windows', hw.os], ['Build', hw.build], ['Arquitetura', hw.arch]])));
+      sec('app-window', 'Sistema operacional', [['Windows', hw.os], ['Build', hw.build], ['Arquitetura', hw.arch]]),
+    ];
+  });
   paint(S.lastSample); startSampler();
   S.cleanups.push(onEvt('sampler:data', paint));
 };
@@ -833,18 +868,26 @@ const GOALS = [['FPS', 'Mais FPS', 'gauge'], ['INPUT LAG', 'Menos input lag', 't
 // Lê os ajustes de uma página e atualiza a última leitura completa, que deixa as telas abrirem na hora.
 async function loadTweaks(page) {
   const n = changeN, l = await api('tweaks:list', page), m = new Map(l.map(t => [t.id, t]));
-  if (S.seen && n === changeN) S.seen.data[0] = S.seen.data[0].map(t => m.get(t.id) || t);
+  if (n !== changeN) return l;
+  if (S.seen) S.seen.data[0] = S.seen.data[0].map(t => m.has(t.id) ? { ...m.get(t.id), basic: t.basic } : t); // só a leitura completa traz `basic`
+  // Depois de uma mudança, relê tudo em segundo plano: as outras telas de ajustes voltam a abrir na hora.
+  else { clearTimeout(refill); refill = setTimeout(() => { if (!S.seen && !work.size) readAll().catch(() => {}); }, 600); }
   return l;
 }
+let refill = 0;
 const seenTweaks = page => S.seen && S.seen.data[0].filter(t => t.pages.includes(page));
-// Mostra a última leitura e troca pela nova quando ela chegar, se algo mudou.
-function refreshTweaks(page, items, cb) {
-  const id = S.page, n = changeN, old = JSON.stringify(items);
-  loadTweaks(page).then(l => { if (S.page === id && n === changeN && JSON.stringify(l) !== old) cb(l); }).catch(e => toast(errMsg(e), 'bad'));
+// Troca a última leitura (`items`) pela nova quando ela chegar, se algo mudou. Sem última leitura, `box` mostra a espera ou o erro.
+function refreshTweaks(page, items, cb, box) {
+  const n = changeN, plain = l => JSON.stringify(l.map(({ basic, ...t }) => t)), old = items && plain(items);
+  if (!items) box.replaceChildren(loading());
+  loadTweaks(page).then(l => {
+    if (n !== changeN) { if (!items) refreshTweaks(page, items, cb, box); } // algo mudou no meio da primeira leitura: lê de novo
+    else if (!items || plain(l) !== old) cb(l);
+  }).catch(e => { if (items) toast(errMsg(e), 'bad'); else box.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), errMsg(e))); });
 }
 
-async function tweakPage(root, page, ic, title, sub, opts = {}) {
-  const seen = seenTweaks(page); let items = seen || await loadTweaks(page), touched = false;
+function tweakPage(root, page, ic, title, sub, opts = {}) {
+  const seen = seenTweaks(page); let items = seen || [], ready = !!seen, touched = false;
   let q = '', tab = 'todos', goal = null;
   const count = el('span', { class: 'count' });
   const grid = el('div', { class: 'grid' });
@@ -859,8 +902,8 @@ async function tweakPage(root, page, ic, title, sub, opts = {}) {
   const nameIn = el('input', { class: 'input', placeholder: 'Nome do perfil com os ajustes ativos…', style: { flex: '0 1 300px' } });
   const saveBtn = btn('Salvar perfil', '', async () => { const ids = items.filter(t => t.on).map(t => t.id); const r = await safe(() => api('profiles:save', nameIn.value, ids)); if (r) { toast('Perfil salvo em Perfis.'); nameIn.value = ''; } }, 'save');
   const chips = el('div', { class: 'chips' }), goalChips = el('div', { class: 'chips' });
-  const usedGroups = GROUPS.filter(g => items.some(t => t.group === g));
   function chipRow() {
+    const usedGroups = GROUPS.filter(g => items.some(t => t.group === g));
     const tabs = [['todos', 'Todos'], ['rec', 'Recomendados'], ['ativos', 'Ativos'], ...(opts.groups ? usedGroups.map(g => [g, g]) : [])];
     chips.replaceChildren(...tabs.map(([id, l]) => el('button', { class: 'chip' + (tab === id ? ' on' : ''), onclick: () => { tab = id; chipRow(); render(); } }, id === 'rec' ? icon('star', 13) : null, l)));
     if (opts.groups) goalChips.replaceChildren(el('span', { class: 'lab' }, 'Objetivo:'), ...GOALS.map(([id, l, gi]) => el('button', { class: 'chip' + (goal === id ? ' on' : ''), onclick: () => { goal = goal === id ? null : id; chipRow(); render(); } }, icon(gi, 13), l)));
@@ -875,17 +918,19 @@ async function tweakPage(root, page, ic, title, sub, opts = {}) {
       el('div', { class: 'foot' }, el('span', { class: 'st' }, stateText(t)), el('button', { class: 'link', onclick: () => showDetails(t.id) }, 'Saiba mais'), s));
   }
   function render() {
+    if (!ready) return;
     const vis = items.filter(match);
     grid.replaceChildren(...vis.map(tcard));
     if (!vis.length) grid.append(empty('search', 'Nenhum ajuste neste filtro.'));
     count.textContent = tf`${items.filter(t => t.on).length} de ${items.length} ativos`;
   }
   root.append(head(ic, title, sub, count, recBtn));
-  if (opts.top) root.append(await opts.top());
+  if (opts.top) root.append(opts.top());
   if (opts.top) root.append(sectionTitle(opts.tweaksTitle || 'Ajustes'));
   root.append(...[el('div', { class: 'row-tools' }, searchBox('Buscar ajustes por nome ou descrição…', v => { q = v; render(); }), nameIn, saveBtn), chips, opts.groups ? goalChips : null, grid].filter(Boolean));
+  recBtn.disabled = saveBtn.disabled = !ready;
   chipRow(); render();
-  if (seen) refreshTweaks(page, seen, l => { if (!touched) { items = l; render(); } });
+  refreshTweaks(page, seen, l => { if (touched) return; items = l; if (!ready) { ready = true; recBtn.disabled = saveBtn.disabled = false; chipRow(); } render(); }, grid);
 }
 
 PAGES.windows = r => tweakPage(r, 'windows', 'app-window', 'Windows', 'Desempenho, privacidade, segurança, atualizações e personalização. Cada cartão diz o que muda, mostra o estado lido do seu Windows e pode ser desfeito a qualquer momento.', { groups: true });
@@ -895,8 +940,12 @@ function sliderRow(label, hint, key, min, max, val, fmt, onset) {
   const inp = el('input', { type: 'range', 'aria-label': label, min, max, value: val, oninput: e => { out.textContent = fmt(Number(e.target.value)); }, onchange: async e => { const r = await safe(() => api('input:set', key, Number(e.target.value))); if (r) { toast('Configuração aplicada no Windows.'); onset && onset(r); } } });
   return el('div', { class: 'slider-row' }, el('div', {}, el('b', {}, label), el('div', { class: 'small muted' }, hint)), inp, out);
 }
-async function inputCard(kind) {
-  const v = await api('input:get').catch(() => null);
+function inputCard(kind) {
+  const box = el('div');
+  live('input:get', box, v => drawInput(kind, v));
+  return box;
+}
+function drawInput(kind, v) {
   if (!v) return card({}, cardTitle(kind === 'mouse' ? 'mouse' : 'keyboard', 'Configurações do Windows'), el('p', { class: 'muted' }, 'Disponível só no Windows.'));
   if (kind === 'mouse') return card({}, cardTitle('mouse', 'Configurações do Windows'),
     sliderRow('Velocidade do ponteiro', 'Sensibilidade do cursor no Windows (padrão 10). Para jogos, o ideal é 10 com a aceleração desligada.', 'mouseSpeed', 1, 20, v.mouseSpeed, x => String(x)),
@@ -912,8 +961,9 @@ PAGES.mouse = r => tweakPage(r, 'mouse', 'mouse', 'Mouse', 'Sensibilidade, veloc
 PAGES.teclado = r => tweakPage(r, 'keyboard', 'keyboard', 'Teclado', 'Velocidade e atraso de repetição, e atalhos do Windows que atrapalham no meio do jogo.', { top: () => inputCard('kb'), tweaksTitle: 'Atalhos e resposta' });
 PAGES.gpu = r => tweakPage(r, 'gpu', 'circuit-board', 'GPU', 'Informações e monitoramento em tempo real da placa de vídeo, mais os ajustes de desempenho.', {
   tweaksTitle: 'Configurações de desempenho',
-  top: async () => {
-    const hw = await S.hw; const g = [].concat(hw.gpus || [])[0] || {};
+  top: () => {
+    const info = el('dl', { class: 'kv' });
+    live('sys:hw', info, hw => { const g = [].concat(hw.gpus || [])[0] || {}; return [el('dt', {}, 'Modelo'), el('dd', {}, g.name || '—'), el('dt', {}, 'Driver'), el('dd', {}, g.driver || '—'), el('dt', {}, 'Tela'), el('dd', {}, g.w ? `${g.w}×${g.h} @ ${g.hz} Hz` : '—')]; });
     const T = {}; const tile = (k, ic, l) => { T[k] = el('span', {}, '—'); return el('div', { class: 'tile' }, el('div', { class: 'k' }, icon(ic, 14), l), el('div', { class: 'v' }, T[k])); };
     const chart = el('div'); const series = S.hist.slice(-90).map(h => h.gpu);
     startSampler();
@@ -922,7 +972,7 @@ PAGES.gpu = r => tweakPage(r, 'gpu', 'circuit-board', 'GPU', 'Informações e mo
       series.push(s.gpu); if (series.length > 90) series.shift(); chart.replaceChildren(spark([series], { h: 100 }));
     }));
     return el('div', { class: 'grid two' },
-      card({}, cardTitle('circuit-board', 'Placa de vídeo'), el('dl', { class: 'kv' }, el('dt', {}, 'Modelo'), el('dd', {}, g.name || '—'), el('dt', {}, 'Driver'), el('dd', {}, g.driver || '—'), el('dt', {}, 'Tela'), el('dd', {}, g.w ? `${g.w}×${g.h} @ ${g.hz} Hz` : '—')),
+      card({}, cardTitle('circuit-board', 'Placa de vídeo'), info,
         el('p', { class: 'small dim' }, 'A memória total de vídeo informada pelo Windows é imprecisa acima de 4 GB, por isso o app mostra a VRAM em uso medida em tempo real.')),
       card({}, cardTitle('activity', 'Monitoramento em tempo real'), el('div', { class: 'tiles', style: { gridTemplateColumns: 'repeat(4,1fr)' } }, tile('u', 'gauge', 'Uso'), tile('t', 'thermometer', 'Temp.'), tile('v', 'memory-stick', 'VRAM'), tile('w', 'zap', 'Consumo')), chart,
         el('div', { class: 'small dim' }, 'A temperatura vem do driver da placa. O consumo aparece só em placas NVIDIA. Uso e VRAM vêm dos contadores do Windows.')));
@@ -936,10 +986,11 @@ PAGES.debloat = async root => {
   const tabs = el('div', { class: 'tabs' });
   const drawTabs = () => tabs.replaceChildren(el('button', { class: view === 'ajustes' ? 'on' : '', onclick: () => { view = 'ajustes'; drawTabs(); draw(); } }, icon('sliders-horizontal', 15), 'Recursos e serviços'), el('button', { class: view === 'apps' ? 'on' : '', onclick: () => { view = 'apps'; drawTabs(); draw(); } }, icon('package', 15), 'Apps pré-instalados'));
   const ORDER = { essential: 0, recommended: 1, optional: 2 };
-  async function drawAjustes() {
+  function drawAjustes() {
     const byLevel = l => l.slice().sort((a, b) => ORDER[a.level] - ORDER[b.level]);
-    const seen = seenTweaks('debloat'); let items = byLevel(seen || await loadTweaks('debloat')), touched = false;
-    const sel = new Set(items.filter(t => !t.on && !t.unavailable && t.level !== 'optional').map(t => t.id));
+    const seen = seenTweaks('debloat'); let items = [], touched = false;
+    const sel = new Set();
+    const first = l => { items = byLevel(l); for (const t of items) if (!t.on && !t.unavailable && t.level !== 'optional') sel.add(t.id); render(); applyBtn.disabled = false; };
     const count = el('span', { class: 'count' }); const list = el('div', { class: 'rows' });
     const render = () => {
       count.textContent = tf`${items.filter(t => t.on).length} de ${items.length} aplicados`;
@@ -953,14 +1004,15 @@ PAGES.debloat = async root => {
     };
     async function reload() { touched = true; items = byLevel(await loadTweaks('debloat')); for (const t of items) if (t.on) sel.delete(t.id); render(); }
     const applyBtn = btn('Aplicar selecionados', 'primary', null, 'check');
+    applyBtn.disabled = true;
     applyBtn.onclick = () => busy(applyBtn, async () => { if (!sel.size) return toast('Marque pelo menos um item.', 'warn'); if (!(await confirmBox('Aplicar selecionados', el('div', {}, el('p', {}, tf`${sel.size} item(ns) serão aplicados. Cada um pode ser desfeito depois.`), items.filter(t => sel.has(t.id) && t.warn).map(t => el('p', { class: 'small', style: { color: 'var(--warn)' } }, '⚠ ' + tr(t.name) + ': ' + tr(t.warn)))), 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', [...sel])); if (r) summarize(r); await reload(); });
     body.replaceChildren(card({ style: { padding: 0 } },
       el('div', { style: { display: 'flex', gap: '10px', padding: '16px 20px', alignItems: 'center', flexWrap: 'wrap' } }, count,
         el('div', { class: 'small muted', style: { flex: 1, minWidth: '240px' } }, 'Telemetria, serviços, tarefas agendadas, sugestões e IA. Essencial é seguro em qualquer PC; Recomendado avisa em amarelo o que se perde; Opcional fica desmarcado.'),
         btn('Marcar todos', 'sm', () => { items.forEach(t => { if (!t.on && !t.unavailable) sel.add(t.id); }); render(); }), btn('Desmarcar todos', 'sm', () => { sel.clear(); render(); }), applyBtn),
       list));
-    render();
-    if (seen) refreshTweaks('debloat', seen, l => { if (touched || view !== 'ajustes') return; items = byLevel(l); for (const t of items) if (t.on) sel.delete(t.id); render(); });
+    if (seen) first(seen);
+    refreshTweaks('debloat', seen, l => { if (!seen) return first(l); if (touched) return; items = byLevel(l); for (const t of items) if (t.on) sel.delete(t.id); render(); }, list);
   }
   async function drawApps() {
     body.replaceChildren(card({}, el('div', { class: 'muted' }, el('span', { class: 'spin' }), ' Lendo os apps instalados…')));
@@ -986,12 +1038,8 @@ PAGES.debloat = async root => {
 };
 
 // ───────────── Cores da tela ─────────────
-PAGES.cores = async root => {
-  const data = await api('color:get');
-  const mons = data.monitors || [];
-  const PRESETS = COLOR_PRESETS;
-  let dev = (mons.find(m => m.primary) || mons[0] || {}).dev || '';
-  let s = { ...data.def, ...(data.saved && data.saved[dev]) };
+PAGES.cores = root => {
+  let data, dev = '', s = {};
   const SLIDERS = [
     ['bright', 'Brilho', 'sun', 30, 150, 1, v => Math.round(v * 100) + '%'],
     ['contrast', 'Contraste', 'contrast', 50, 150, 1, v => Math.round(v * 100) + '%'],
@@ -1010,22 +1058,29 @@ PAGES.cores = async root => {
       return el('div', { style: { margin: '14px 0' } }, el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' } }, icon(ic, 16, 'dim'), el('b', { style: { flex: 1 } }, label), val), input);
     }));
   }
-  const monSel = mons.length > 1 ? el('select', { class: 'select', onchange: e => { dev = e.target.value; s = { ...data.def, ...(data.saved && data.saved[dev]) }; drawSliders(); } }, mons.map(m => el('option', { value: m.dev, selected: m.dev === dev }, m.name + (m.primary ? ' (principal)' : '')))) : null;
+  const monSel = mons => mons.length > 1 ? el('select', { class: 'select', onchange: e => { dev = e.target.value; s = { ...data.def, ...(data.saved && data.saved[dev]) }; drawSliders(); } }, mons.map(m => el('option', { value: m.dev, selected: m.dev === dev }, m.name + (m.primary ? ' (principal)' : '')))) : null;
   const swatch = el('div', { class: 'color-swatch' },
     ...['#ff2d2d', '#2dff6a', '#2d7bff', '#ffffff', '#808080', '#000000'].map(c => el('i', { style: { background: c } })),
     el('i', { class: 'ramp', style: { background: 'linear-gradient(90deg,#000,#fff)', gridColumn: '1 / -1' } }));
-  drawSliders();
+  const box = el('div'), one = btn('Restaurar esta tela', '', async () => { await safe(() => api('color:reset', dev), 'Cores restauradas.'); s = { ...data.def }; drawSliders(); }, 'rotate-ccw'); one.disabled = true;
   root.append(head('palette', 'Cores da tela', 'Ajusta brilho, contraste, gama e temperatura da tela pela curva de cor do Windows. Vale enquanto o AfinaPC estiver aberto; os arquivos do jogo e o monitor não são tocados.',
-    btn('Restaurar esta tela', '', async () => { await safe(() => api('color:reset', dev), 'Cores restauradas.'); s = { ...data.def }; drawSliders(); }, 'rotate-ccw'),
+    one,
     btn('Restaurar todas', 'ghost', () => safe(() => api('color:resetAll'), 'Todas as telas restauradas.'), 'monitor-x')),
-    ...(mons.length ? [] : [el('div', { class: 'banner' }, icon('triangle-alert'), 'Nenhum monitor encontrado (ou indisponível fora do Windows).')]),
-    card({ style: { marginBottom: '14px' } }, cardTitle('monitor', 'Monitor', monSel || el('span', { class: 'small dim' }, (mons[0] || {}).name || '')),
+    box,
+    el('p', { class: 'small dim' }, 'Em algumas telas (HDR ligado, notebooks com software do fabricante) o Windows limita a curva e o efeito fica menor. Para liberar a faixa toda da gama, o registro GdiIcmGammaRange precisa valer 256, mas o AfinaPC não mexe nisso sozinho.'));
+  live('color:get', box, d => {
+    const mons = d.monitors || []; data = d; one.disabled = false;
+    dev = (mons.find(m => m.primary) || mons[0] || {}).dev || '';
+    s = { ...d.def, ...(d.saved && d.saved[dev]) };
+    drawSliders();
+    return [...(mons.length ? [] : [el('div', { class: 'banner' }, icon('triangle-alert'), 'Nenhum monitor encontrado (ou indisponível fora do Windows).')]),
+    card({ style: { marginBottom: '14px' } }, cardTitle('monitor', 'Monitor', monSel(mons) || el('span', { class: 'small dim' }, (mons[0] || {}).name || '')),
       el('p', { class: 'small muted' }, 'Escolha uma predefinição ou ajuste no detalhe. A mudança aparece na hora em toda a tela.'),
-      el('div', { class: 'preset-grid' }, PRESETS.map(([name, pic, pv]) => btn(name, 'sm', async () => { s = { ...pv }; drawSliders(); await apply(); }, pic))),
+      el('div', { class: 'preset-grid' }, COLOR_PRESETS.map(([name, pic, pv]) => btn(name, 'sm', async () => { s = { ...pv }; drawSliders(); await apply(); }, pic))),
       slidersBox),
     card({ style: { marginBottom: '14px' } }, cardTitle('palette', 'Referência de cor'),
-      el('p', { class: 'small muted' }, 'Use para calibrar: todas as faixas de cinza devem ser distintas e o branco não pode “estourar”.'), swatch),
-    el('p', { class: 'small dim' }, 'Em algumas telas (HDR ligado, notebooks com software do fabricante) o Windows limita a curva e o efeito fica menor. Para liberar a faixa toda da gama, o registro GdiIcmGammaRange precisa valer 256, mas o AfinaPC não mexe nisso sozinho.'));
+      el('p', { class: 'small muted' }, 'Use para calibrar: todas as faixas de cinza devem ser distintas e o branco não pode “estourar”.'), swatch)];
+  });
 };
 
 // ───────────── Clipes ─────────────
@@ -1132,12 +1187,12 @@ PAGES.perfis = async root => {
 };
 
 // ───────────── Jogos ─────────────
-PAGES.jogos = async root => {
-  const games = await api('games:list');
-  let tab = 'Todos', q = '';
+PAGES.jogos = root => {
+  let games = null, tab = 'Todos', q = '';
   const grid = el('div', { class: 'gamegrid' }), chips = el('div', { class: 'chips' });
-  const stores = ['Todos', 'Steam', 'Epic', 'EA', 'Battle.net', 'Xbox', 'Adicionado'].filter(s => s === 'Todos' || s === 'Adicionado' || games.some(g => g.store === s));
   function render() {
+    if (!games) return;
+    const stores = ['Todos', 'Steam', 'Epic', 'EA', 'Battle.net', 'Xbox', 'Adicionado'].filter(s => s === 'Todos' || s === 'Adicionado' || games.some(g => g.store === s));
     chips.replaceChildren(...stores.map(s => el('button', { class: 'chip' + (tab === s ? ' on' : ''), onclick: () => { tab = s; render(); } }, `${s} ${s === 'Todos' ? games.length : games.filter(g => g.store === s).length}`)));
     const vis = games.filter(g => (tab === 'Todos' || g.store === tab) && (!q || g.name.toLowerCase().includes(q)));
     grid.replaceChildren(...vis.map(g => {
@@ -1184,10 +1239,10 @@ PAGES.jogos = async root => {
   }
   root.append(head('gamepad-2', 'Jogos', 'Sua biblioteca da Steam, Epic, EA, Battle.net e Xbox, e os jogos que você adicionar. "Preparar e jogar" libera RAM, aplica os ajustes do jogo e abre ele.',
     btn('Adicionar jogo (.exe)…', '', async () => { if (await safe(() => api('games:pick'))) go('jogos'); }, 'folder-open'),
-    btn('Procurar de novo', '', () => go('jogos'), 'refresh-cw')),
+    btn('Procurar de novo', '', () => { drop('games:list'); go('jogos'); }, 'refresh-cw')),
   el('div', { class: 'row-tools' }, searchBox('Buscar na biblioteca…', v => { q = v; render(); })), chips, grid,
   el('p', { class: 'small dim', style: { marginTop: '14px' } }, 'Não achou um jogo? Use "Adicionar jogo (.exe)…" e escolha o executável dentro da pasta do jogo.'));
-  render();
+  live('games:list', grid, l => { games = l; render(); });
 };
 
 // ───────────── Instalar apps ─────────────
@@ -1283,7 +1338,8 @@ PAGES.limpeza = async root => {
 
 // ───────────── Inicialização ─────────────
 PAGES.inicializacao = async root => {
-  const [items, hist] = await Promise.all([api('startup:list'), api('startup:history').catch(() => [])]);
+  const hist = await api('startup:history').catch(() => []);
+  let items = [];
   const LOC = { HKCU: 'Usuário', HKLM: 'Todos os usuários', HKLM32: 'Todos os usuários', FOLDERUSER: 'Pasta (usuário)', FOLDERALL: 'Pasta (todos)' };
   const count = el('span', { class: 'count' }); const list = el('div', { class: 'rows' }); const histBox = el('div', { class: 'rows' });
   const drawHist = h => histBox.replaceChildren(...(h.length ? h.slice(0, 15).map(x => el('div', { class: 'row' }, icon(x.enabled ? 'power' : 'circle-x', 15), el('span', { class: 'grow' }, el('b', {}, x.name), el('span', { class: 'muted' }, x.enabled ? ' foi ativado' : ' foi desativado')), el('span', { class: 'small dim' }, fmtDate(x.at)))) : [empty('history', 'Nenhuma mudança feita pelo AfinaPC ainda.')]));
@@ -1295,11 +1351,11 @@ PAGES.inicializacao = async root => {
       el('span', { class: 'tag' }, LOC[i.loc] || i.loc),
       sw(i.enabled, async b => { b.disabled = true; const ok = await safe(() => api('startup:toggle', i.loc, i.name, !i.enabled)); if (ok) { i.enabled = !i.enabled; toast(tf`${i.name} ${tr(i.enabled ? 'ativado' : 'desativado')} na inicialização.`); drawHist(await api('startup:history').catch(() => [])); } render(); }))) : [empty('power', 'Nenhum programa na inicialização (ou disponível só no Windows).')]));
   }
-  root.append(head('power', 'Inicialização', 'Programas que abrem junto com o Windows. Desativar não desinstala nada e dá para religar quando quiser.', count, btn('Atualizar', '', () => go('inicializacao'), 'refresh-cw')),
+  root.append(head('power', 'Inicialização', 'Programas que abrem junto com o Windows. Desativar não desinstala nada e dá para religar quando quiser.', count, btn('Atualizar', '', () => { drop('startup:list'); go('inicializacao'); }, 'refresh-cw')),
     card({ style: { padding: 0 } }, list),
     el('p', { class: 'small dim' }, 'Funciona como o Gerenciador de Tarefas: a entrada continua lá e só deixa de ser executada. Para ver o impacto de cada programa no tempo de boot, use a aba Inicializar do Gerenciador de Tarefas.'),
     sectionTitle('Histórico de alterações'), card({ style: { padding: 0 } }, histBox));
-  render(); drawHist(hist);
+  live('startup:list', list, l => { items = l; render(); }); drawHist(hist);
 };
 
 // ───────────── Ferramentas (central) ─────────────
@@ -1545,23 +1601,31 @@ PAGES.placas = async root => {
 };
 
 // ───────────── Defender e IA ─────────────
-PAGES.defia = async root => {
-  const [st, ai] = await Promise.all([api('def:status').catch(() => null), api('tweaks:list', 'ai')]);
-  const onCount = ai.filter(t => t.on).length;
+PAGES.defia = root => {
+  const seen = seenTweaks('ai'); let ai = [], touched = false;
+  const count = el('span', { class: 'count' }), rows = el('div'), defBox = el('div');
   const allBtn = btn('Remover toda a IA', 'primary', null, 'bot-off');
+  allBtn.disabled = true;
   allBtn.onclick = () => busy(allBtn, async () => { const ids = ai.filter(t => !t.on && !t.unavailable && !['ai_apps', 'ai_chrome', 'ai_brave'].includes(t.id)).map(t => t.id); if (!ids.length) return toast('Os bloqueios de IA já estão ativos.'); if (!(await confirmBox('Remover a IA do Windows', tf`${ids.length} bloqueio(s) serão aplicados por política. Dá para desfazer em Restauração.`, 'Aplicar'))) return; const r = await safe(() => api('tweaks:apply', ids)); if (r) summarize(r); refresh('defia'); });
-  const defCard = st ? card({ style: { marginBottom: '14px' } }, cardTitle('shield-check', 'Liberar o AfinaPC no antivírus', el('span', { class: 'tag ' + (st.excluded ? 'ok' : '') }, st.excluded ? 'Liberado' : 'Não liberado')),
+  const defCard = st => st ? card({ style: { marginBottom: '14px' } }, cardTitle('shield-check', 'Liberar o AfinaPC no antivírus', el('span', { class: 'tag ' + (st.excluded ? 'ok' : '') }, st.excluded ? 'Liberado' : 'Não liberado')),
     el('p', { class: 'small muted' }, 'Alguns antivírus bloqueiam mudanças de registro e serviços feitas por otimizadores. Esta opção adiciona só a pasta do AfinaPC às exclusões do Microsoft Defender; o app nunca desliga nem contorna a proteção.'),
     st.av.length ? el('p', { class: 'small' }, tf`Antivírus registrado(s): ${st.av.join(', ')}`) : null, el('p', { class: 'small dim mono' }, tf`Pasta: ${st.dir}`),
     el('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
       btn(st.excluded ? 'Remover a liberação' : 'Liberar no Defender', st.excluded ? '' : 'primary', async e => { if (!st.excluded && !(await confirmBox('Liberar no Defender', 'A pasta do AfinaPC deixará de ser verificada pelo Microsoft Defender. Continuar?', 'Liberar'))) return; await busy(e.currentTarget, () => safe(() => api('def:allow', !st.excluded), st.excluded ? 'Liberação removida.' : 'Pasta liberada no Defender.')); refresh('defia'); }, 'shield'),
       btn('Copiar caminho do app', '', () => safe(() => api('shell:copy', st.exe), 'Caminho copiado.'), 'copy'), btn('Abrir pasta do app', '', () => api('shell:openApp'), 'folder-open'))) : el('div', { class: 'banner' }, icon('triangle-alert'), 'Não foi possível consultar o Defender.');
-  root.append(head('shield-check', 'Defender e IA', 'Libere o AfinaPC no antivírus e desligue os recursos de IA do Windows.'), defCard,
-    card({ style: { marginBottom: '14px' } }, cardTitle('bot-off', 'Remover a IA do Windows', el('span', { class: 'count' }, tf`${onCount} de ${ai.length} ativos`)),
+  root.append(head('shield-check', 'Defender e IA', 'Libere o AfinaPC no antivírus e desligue os recursos de IA do Windows.'), defBox,
+    card({ style: { marginBottom: '14px' } }, cardTitle('bot-off', 'Remover a IA do Windows', count),
       el('p', { class: 'small muted' }, 'Desliga por política o Copilot, o Recall, o Clique para Fazer e a IA do Paint, do Bloco de Notas, do Edge e da pesquisa. Tudo fica no histórico e pode ser desfeito em Restauração. A desinstalação dos apps do Copilot fica à parte (não tem desfazer).'),
       el('div', { style: { display: 'flex', gap: '10px' } }, allBtn, btn('Ver na página Windows', '', () => go('windows'), 'app-window'))),
-    card({ style: { padding: 0 } }, ai.map(t => el('div', { class: 'row hl' }, el('span', { class: 'dot ' + (t.on ? '' : t.unavailable ? 'off' : 'warn') }), el('div', { class: 'grow' }, el('b', {}, t.name), el('div', { class: 'sub' }, t.desc)), el('span', { class: 'small dim' }, stateText(t)),
-      sw(t.on, async b => { b.disabled = true; if (await toggleTweak(t)) refresh('defia'); else b.disabled = false; }, t.unavailable)))));
+    card({ style: { padding: 0 } }, rows));
+  const draw = l => {
+    ai = l; allBtn.disabled = false; count.textContent = tf`${ai.filter(t => t.on).length} de ${ai.length} ativos`;
+    rows.replaceChildren(...ai.map(t => el('div', { class: 'row hl' }, el('span', { class: 'dot ' + (t.on ? '' : t.unavailable ? 'off' : 'warn') }), el('div', { class: 'grow' }, el('b', {}, t.name), el('div', { class: 'sub' }, t.desc)), el('span', { class: 'small dim' }, stateText(t)),
+      sw(t.on, async b => { b.disabled = true; touched = true; if (await toggleTweak(t)) draw(await loadTweaks('ai')); else b.disabled = false; }, t.unavailable))));
+  };
+  if (seen) draw(seen);
+  refreshTweaks('ai', seen, l => { if (!touched) draw(l); }, rows);
+  live('def:status', defBox, defCard);
 };
 
 // ───────────── Check-up ─────────────
@@ -1609,7 +1673,7 @@ PAGES.checkup = async root => {
 
 // ───────────── Restauração ─────────────
 PAGES.restauracao = async root => {
-  const info = await api('restore:info');
+  const history = await api('tweaks:history'), point = el('div', { class: 'muted' });
   const list = el('div', { class: 'rows' });
   const render = h => list.replaceChildren(...(h.length ? h.map(x => el('div', { class: 'row hl' }, icon('check', 16), el('div', { class: 'grow' }, el('b', {}, x.name), el('div', { class: 'sub' }, 'Aplicado em ' + fmtDate(x.at))), el('span', { class: 'tag' }, x.group),
     btn('Desfazer', 'sm', async e => { await busy(e.currentTarget, () => undo(x)); render(await api('tweaks:history')); }, 'rotate-ccw'))) : [empty('history', 'Nenhuma otimização aplicada pelo AfinaPC.')]));
@@ -1618,10 +1682,11 @@ PAGES.restauracao = async root => {
   const all = btn('Reverter tudo', 'danger', null, 'rotate-ccw');
   all.onclick = async () => { if (!(await confirmBox('Reverter tudo', 'Desfazer todos os ajustes aplicados pelo AfinaPC, voltando os valores originais?', 'Reverter tudo', 'danger'))) return; await busy(all, async () => { const r = await safe(() => api('tweaks:revertAll')); if (r) summarize(r); }); render(await api('tweaks:history')); };
   root.append(head('history', 'Restauração', 'Tudo o que o AfinaPC aplicou pode ser desfeito aqui, voltando os valores que estavam antes.'),
-    card({ style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } }, el('div', { class: 'stat', style: { flex: 1 } }, el('div', { class: 'sico' }, icon('shield-check', 22)), el('div', { class: 'body' }, el('b', {}, 'Ponto de restauração do Windows'), el('div', { class: 'muted' }, info.last ? tf`Último ponto: ${fmtDate(info.last.at)} — ${info.last.desc}` : 'Nenhum ponto encontrado (ou a Proteção do Sistema está desligada).'), el('div', { class: 'small dim' }, 'O Windows cria no máximo um ponto a cada 24 horas por padrão.'))), mk),
-    sectionTitle(tf`Otimizações aplicadas (${info.history.length})`, all),
+    card({ style: { display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' } }, el('div', { class: 'stat', style: { flex: 1 } }, el('div', { class: 'sico' }, icon('shield-check', 22)), el('div', { class: 'body' }, el('b', {}, 'Ponto de restauração do Windows'), point, el('div', { class: 'small dim' }, 'O Windows cria no máximo um ponto a cada 24 horas por padrão.'))), mk),
+    sectionTitle(tf`Otimizações aplicadas (${history.length})`, all),
     card({ style: { padding: 0 } }, list));
-  render(info.history);
+  render(history);
+  live('restore:info', point, i => { point.textContent = i.last ? tf`Último ponto: ${fmtDate(i.last.at)} — ${i.last.desc}` : tr('Nenhum ponto encontrado (ou a Proteção do Sistema está desligada).'); });
 };
 
 // ───────────── Configurações ─────────────
@@ -1671,7 +1736,7 @@ PAGES.config = async root => {
   applyTheme();
   translateTree(document.body);
   $('#themebtn').onclick = async () => { await setTheme(isLight() ? DARK[S.cfg.theme] : (LIGHT[S.cfg.theme] || 'roxo-claro')); if (S.page === 'painel' || S.page === 'config') go(S.page); };
-  S.hw = api('sys:hw').catch(() => ({})); // leva ~2 s: a janela não espera por ela
+  S.hw = read('sys:hw').catch(() => ({})); // leva ~2 s: a janela não espera por ela
   try { S.info = await api('sys:info'); } catch { S.info = null; }
   $('#ver').textContent = S.info ? 'v' + S.info.version : '';
   drawProfile();

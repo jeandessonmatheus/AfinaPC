@@ -94,8 +94,6 @@ h1, h2, h3, h4 { letter-spacing: -.01em; }
 
 .main { position: relative; overflow: auto; margin-top: var(--bar); padding: 4px 22px 24px; min-width: 0; }
 #banner, #work, #subnav, #page { max-width: 1640px; margin-left: auto; margin-right: auto; }
-.page-enter { animation: pageIn .32s cubic-bezier(.2, .8, .2, 1); }
-@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .banner { display: flex; gap: 12px; align-items: center; background: color-mix(in srgb, var(--warn) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line)); padding: 10px 14px; border-radius: 12px; margin-bottom: 16px; }
 .banner .lucide { color: var(--warn); } .banner .btn .lucide { color: inherit; }
 .banner.bad { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); } .banner.bad .lucide { color: var(--bad); }
@@ -212,7 +210,8 @@ details.more > summary { cursor: pointer; color: var(--muted); font-size: 12.5px
 .dash > .g-hist { display: flex; align-items: center; gap: 24px; padding: 0 22px 0 0; overflow: hidden; min-height: 112px; background: linear-gradient(118deg, color-mix(in srgb, var(--accent-deep) 50%, transparent), transparent 34%), linear-gradient(118deg, transparent 58%, color-mix(in srgb, var(--accent-deep) 24%, transparent) 72%, transparent 73%), linear-gradient(180deg, var(--panel), var(--bg)); }
 .g-hist .art { width: 190px; align-self: flex-end; flex: none; } .g-hist .art svg { width: 100%; height: 112px; display: block; } .g-hist .ttl { flex: 1; min-width: 150px; } .g-hist h2 { margin: 0; font-size: 21px; font-weight: 800; } .g-hist .ttl p { margin: 3px 0 0; color: var(--muted); font-size: 13px; } .g-hist .items { border-left: 1px solid var(--line2); padding-left: 24px; display: flex; flex-direction: column; gap: 1px; }
 .g-hist .chk small { display: inline; margin-left: 6px; font-size: 12.5px; }
-.loadline { display: grid; place-items: center; gap: 8px; min-height: 130px; color: var(--muted); font-size: 13px; text-align: center; }
+.loadline { grid-column: 1 / -1; display: grid; place-items: center; gap: 8px; min-height: 130px; color: var(--muted); font-size: 13px; text-align: center; }
+.muted > .loadline { display: flex; min-height: 0; } .count:empty { display: none; }
 .spark { width: 100%; height: 90px; display: block; }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 

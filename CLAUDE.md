@@ -74,7 +74,9 @@ Desfazer: os valores originais são gravados **antes** de mexer e nunca são tro
 Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor anterior gravado; sem histórico, usa `off`.
 
 ## Velocidade (não regredir)
-- Nenhuma tela espera leitura lenta: ela abre com a última leitura (`S.seen`, `S.clean`) ou com "Analisando…" e se atualiza depois. Medido: Painel em 0,4 s.
+- Nenhuma tela espera leitura lenta: ela abre com a última leitura (`S.seen`, `S.clean`) ou com "Analisando…" e se atualiza depois. Medido: Painel em 0,4 s e troca de tela em até 0,1 s.
+- `PAGES[id]` nunca espera PowerShell. Leitura lenta entra por `live(chamada, caixa, desenhar)`: mostra a última leitura (`last`), relê e redesenha só se mudou e ninguém estiver mexendo ali.
+  Lista de ajustes: `seenTweaks()` + `refreshTweaks()`. Chamada que grava precisa estar em `WRITES` (ou `CHANGES`), senão a tela volta com dado velho. O `check:tabs` segura cada leitura e cobra a tela aberta.
 - Cada PowerShell custa ~200 ms só para abrir: leia em lote. Em `readall.ps1`, registro e COM no lugar de `Get-CimInstance`/`Get-ScheduledTask` (5 s a menos).
 - Trocar de tela com tarefa rodando: `track()`/`busy()` contam a tarefa e `go()` guarda a tela em `kept`, que volta como estava; a faixa `#work` avisa nas outras telas. Tarefa nova usa `busy()` ou `track()` e, no fim, `refresh(id)` em vez de `go(id)`, para não puxar a pessoa de volta. Teste: `npm run check:tabs`.
 - `syncSampler()` em main.js: o medidor só roda com o overlay ligado ou com a janela à vista numa tela que mostra os números.
@@ -98,7 +100,7 @@ Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor a
 - Fonte **Inter** local em `renderer/fonts/` (OFL). Sem CDN: a CSP bloqueia recursos externos.
 - Componentes em `app.js`: `head()`, `card()`, `cardTitle()`, `sw()` (switch), `btn()`, `ring()`, `spark()` (gráfico SVG),
   `toast()`, `modal()`/`confirmBox()`, `skeleton()` (carregamento), `empty()`, `searchBox()`, `logBox()`.
-- Transição de página (`.page-enter`), skeleton enquanto carrega, tooltips por `data-tip`, toasts com ícone.
+- Troca de página sem animação (o skeleton só aparece se a tela passar de 120 ms), tooltips por `data-tip`, toasts com ícone.
 - Regras do redesign: nada de botão falso ou dado inventado. A "Saúde" do Painel cobra só os ajustes que "Otimizar agora" aplica (`basic` em `tweaks:list`) e é calculada só com dados reais
   (ajustes recomendados ativos, espaço em disco, uso de RAM, data da última manutenção) e mostra os critérios.
 
