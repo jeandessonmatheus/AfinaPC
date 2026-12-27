@@ -455,8 +455,12 @@ function metric(ic, label, color, page) {
 
 function coverTile(g, cls, ...kids) {
   const t = el('div', { class: cls, style: { background: hashColor(g.name) } }, el('span', {}, initials(g.name)), ...kids);
-  // A arte vem do cache local da Steam; sem ela fica o gradiente com as iniciais.
-  if (g.store === 'Steam') api('games:cover', g.id).then(src => { if (src) { t.style.background = `center / cover url("${src}")`; t.firstChild.remove(); } }).catch(() => {});
+  // A arte vem do cache da Steam ou da pasta do jogo; sem ela fica o gradiente com as iniciais.
+  api('games:cover', g.id).then(c => {
+    if (!c) return;
+    if (c.wide) { t.classList.add('wide'); t.style.setProperty('--img', `url("${c.src}")`); } else t.style.background = `center / cover url("${c.src}")`;
+    t.firstChild.remove();
+  }).catch(() => {});
   return t;
 }
 async function gamesCard(box) {

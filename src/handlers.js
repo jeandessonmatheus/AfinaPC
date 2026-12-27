@@ -500,7 +500,7 @@ function create(ctx) {
     return storeCache;
   }
   // Capa que a própria Steam já guardou no disco (algumas versões usam uma subpasta com hash).
-  async function gameCover(id) {
+  async function steamCover(id) {
     const m = /^steam:(\d+)$/.exec(String(id)); if (!m) return null;
     const q = await run('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath']);
     const sp = (q.stdout.match(/SteamPath\s+REG_SZ\s+(.+)/) || [])[1]; if (!sp) return null;
@@ -508,9 +508,18 @@ function create(ctx) {
     const subs = (await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])).filter(d => d.isDirectory()).map(d => path.join(dir, d.name));
     for (const d of [dir, ...subs]) for (const f of ['library_600x900.jpg', 'library_capsule.jpg']) {
       const buf = await fsp.readFile(path.join(d, f)).catch(() => null);
-      if (buf) return 'data:image/jpeg;base64,' + buf.toString('base64');
+      if (buf) return { src: 'data:image/jpeg;base64,' + buf.toString('base64') };
     }
     return null;
+  }
+  // Jogos com o anti-cheat da EA trazem uma arte deitada na própria pasta.
+  async function gameCover(id) {
+    const steam = await steamCover(id); if (steam) return steam;
+    const g = (await gamesList()).find(x => x.id === id); if (!g || !g.dir) return null;
+    const f = path.join(g.dir, 'EAAntiCheat.splash.png'), st = await fsp.stat(f).catch(() => null);
+    if (!st || !st.isFile() || st.size > 8e6) return null;
+    const buf = await fsp.readFile(f).catch(() => null);
+    return buf && { src: 'data:image/png;base64,' + buf.toString('base64'), wide: true };
   }
   async function gamesList() {
     const cfg = getCfg();

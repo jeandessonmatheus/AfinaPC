@@ -89,7 +89,7 @@ Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor a
 - Menu de 10 itens (`NAV` em app.js); as demais páginas são subabas (`#subnav`, `navOf()`). Página nova precisa entrar no `NAV`.
 - Janela sem moldura (`titleBarStyle: hidden` + `titleBarOverlay`): os 34 px do topo (`--bar`) arrastam a janela.
   Botão que ficar nessa faixa precisa de `-webkit-app-region: no-drag`.
-- Capas de jogos: `games:cover` lê a imagem que a Steam já guarda no PC; sem ela, tile em gradiente com a inicial.
+- Capas de jogos: `games:cover` lê a imagem que a Steam já guarda no PC ou, nos jogos da EA, `EAAntiCheat.splash.png` da pasta do jogo (deitada: classe `wide`); sem elas, tile em gradiente com a inicial.
 - Textos: escreva em português e inclua a frase em EN e ES em `renderer/i18n.js`. Com valores, use tf`...`
   (chave com `{0}`, `{1}`); `npm run check` acusa frase `tf` sem tradução.
 - Não há plano pago, conta nem login: nome e e-mail do perfil são opcionais e ficam só em config.json.
