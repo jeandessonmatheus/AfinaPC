@@ -65,7 +65,8 @@ function create(ctx) {
     dism_check: { name: 'DISM: verificação rápida da imagem', desc: 'Checa rapidamente se a imagem do Windows está marcada como corrompida.', cmd: 'DISM /Online /Cleanup-Image /CheckHealth' },
     dism_scan: { name: 'DISM: verificação completa da imagem', desc: 'Varre a imagem do Windows em busca de corrupção (sem alterar nada).', cmd: 'DISM /Online /Cleanup-Image /ScanHealth', slow: true },
     dism_restore: { name: 'DISM: reparar a imagem do Windows', desc: 'Repara a imagem usando o Windows Update. Use antes do SFC se ele reclamar de arquivos que não consegue consertar.', cmd: 'DISM /Online /Cleanup-Image /RestoreHealth', slow: true },
-    chkdsk: { name: 'Verificar o disco do sistema (somente leitura)', desc: 'Roda o CHKDSK sem corrigir nada, só para apontar problemas no sistema de arquivos.', cmd: 'chkdsk %SystemDrive%', slow: true },
+    chkdsk: { name: 'Verificar e reparar o disco do sistema', desc: 'Roda o CHKDSK e corrige os erros do sistema de arquivos com o Windows ligado. O que não der para corrigir assim fica para a próxima vez que o PC ligar.', cmd: 'chkdsk %SystemDrive% /scan', slow: true, after: diskAfter,
+      confirm: 'O AfinaPC corrige os erros que encontrar. Se algum só puder ser corrigido fora do Windows, o reparo fica agendado para a próxima vez que o PC ligar: pode demorar e não deve ser interrompido.' },
     dns: { name: 'Limpar o cache de DNS', desc: 'Resolve sites que não abrem depois de trocar de rede ou de provedor.', cmd: 'ipconfig /flushdns' },
     iprenew: { name: 'Renovar o IP', desc: 'Solta e renova o endereço IP recebido do roteador.', cmd: 'ipconfig /release & ipconfig /renew' },
     netreset: { name: 'Reiniciar a pilha de rede', desc: 'Reinicia Winsock e TCP/IP e limpa o DNS. Precisa reiniciar o PC depois.', cmd: 'netsh winsock reset & netsh int ip reset & ipconfig /flushdns', reboot: true },
@@ -80,6 +81,16 @@ function create(ctx) {
     store: { name: 'Reparar a Microsoft Store e o menu Iniciar', desc: 'Registra de novo os dois na sua conta, quando não abrem. Nada é desinstalado.', file: 'fix-store.ps1', confirm: 'A Store e o menu Iniciar fecham durante o reparo e voltam em seguida.' },
     devices: { name: 'Procurar novos aparelhos', desc: 'Faz o Windows detectar de novo pendrives, monitores e webcams que não aparecem.', cmd: 'pnputil /scan-devices' },
   };
+  // Códigos do CHKDSK: 0 sem erros, 1 corrigiu, 2 fez faxina, 3 sobrou erro ou não conseguiu verificar.
+  // No 3, marca o disco para o Windows verificar e corrigir ao ligar. O "chkdsk /f" faria uma pergunta que muda com o idioma.
+  async function diskAfter(id, code) {
+    if (code === 1 || code === 2) return { code: 0 };
+    if (code !== 3) return { code };
+    const x = await run('fsutil', ['dirty', 'set', process.env.SystemDrive || 'C:']);
+    if (x.code !== 0) { emit(id, 'Não foi possível agendar o reparo do disco.\n'); return { code }; }
+    emit(id, 'Reparo do disco agendado: o Windows corrige na próxima vez que o PC ligar.\n');
+    return { code: 0, reboot: true };
+  }
   const children = {}; // tarefa → processo dela
   let maintId = null, cancelled = false;
 
@@ -119,11 +130,11 @@ function create(ctx) {
     const steps = [];
     if (id === 'weekly') {
       steps.push({ label: 'Criando ponto de restauração', fn: async () => { const r = await T.restorePoint('Revisão semanal'); emit('weekly', r.ok ? 'Ponto criado.\n' : 'Aviso: ' + r.msg + '\n'); } });
-      for (const j of ['sfc', 'dism_restore', 'chkdsk', 'dns', 'trim']) steps.push({ label: JOBS[j].name, cmd: JOBS[j].cmd });
+      for (const j of ['sfc', 'dism_restore', 'chkdsk', 'dns', 'trim']) steps.push({ label: JOBS[j].name, cmd: JOBS[j].cmd, after: JOBS[j].after });
       steps.push({ label: 'Limpando arquivos temporários', fn: async () => { const r = await cleanRun(['tmpuser', 'tmpwin']); emit('weekly', `Liberado: ${fmtBytes(r.freed)}\n`); } });
-    } else if (JOBS[id]) steps.push({ label: JOBS[id].name, cmd: JOBS[id].cmd, file: JOBS[id].file });
+    } else if (JOBS[id]) steps.push({ label: JOBS[id].name, cmd: JOBS[id].cmd, file: JOBS[id].file, after: JOBS[id].after });
     else throw new Error('Tarefa desconhecida.');
-    let ok = true;
+    let ok = true, reboot = false;
     const started = new Date().toISOString();
     const stepRes = [];
     for (let i = 0; i < steps.length; i++) {
@@ -132,7 +143,7 @@ function create(ctx) {
       emit(id, `\n=== ${i + 1}/${steps.length}: ${s.label} ===\n`);
       send('job:step', { job: id, index: i, total: steps.length, label: s.label, state: 'run' });
       let code = 0;
-      if (s.fn) { try { await s.fn(); } catch (e) { code = 1; emit(id, 'Erro: ' + e.message + '\n'); } } else { code = await (s.file ? streamProc(id, 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', U.psPath(s.file)]) : streamCmd(id, s.cmd)); if (code !== 0) emit(id, `(terminou com código ${code})\n`); }
+      if (s.fn) { try { await s.fn(); } catch (e) { code = 1; emit(id, 'Erro: ' + e.message + '\n'); } } else { code = await (s.file ? streamProc(id, 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', U.psPath(s.file)]) : streamCmd(id, s.cmd)); if (s.after && !cancelled) { const r = await s.after(id, code); code = r.code; reboot = reboot || !!r.reboot; } if (code !== 0) emit(id, `(terminou com código ${code})\n`); }
       stepRes.push({ label: s.label, code });
       send('job:step', { job: id, index: i, total: steps.length, label: s.label, state: code === 0 ? 'done' : 'fail' });
     }
@@ -141,7 +152,7 @@ function create(ctx) {
     hist.unshift({ id, name, at: started, end: new Date().toISOString(), ok: ok && stepRes.every(s => s.code === 0), steps: stepRes });
     U.writeJson('maint-history.json', hist.slice(0, 60));
     send('job:done', { job: id, ok });
-    return { ok, steps: stepRes };
+    return { ok, steps: stepRes, reboot };
   }
   function maintCancel() {
     cancelled = true;

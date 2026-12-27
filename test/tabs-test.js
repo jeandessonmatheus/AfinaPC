@@ -104,6 +104,11 @@ async function inPage() {
 
   for (const id of Object.keys(PAGES)) { await visit(id); must(!document.querySelector('#page .banner.bad') && page().children.length === 1 && !page().querySelector('.sk-head'), 'tela com erro: ' + id); }
 
+  // Reparo do disco que depende de reiniciar: a tela precisa avisar.
+  const run = window.afina.call; window.afina.call = (n, ...a) => n === 'maint:run' ? Promise.resolve({ ok: true, steps: [], reboot: true }) : run(n, ...a);
+  await visit('manut'); await click('Executar'); await wait();
+  must(/Reinicie o PC para o Windows terminar/.test(text()), 'manutenção: não avisou que precisa reiniciar'); window.afina.call = run; await visit('config');
+
   // Deixa uma tarefa rodando na tela, para o print (SHOT=arquivo.png).
   slow['maint:run'] = 0;
   await visit('manut'); await click('Fazer revisão semanal'); await visit('painel'); await wait(500);

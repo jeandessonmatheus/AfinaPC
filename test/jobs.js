@@ -6,7 +6,8 @@ U.setDataDir(fs.mkdtempSync(path.join(os.tmpdir(), 'afinapc-jobs-')));
 U.isWin = true;
 const procs = []; let killed = [];
 cp.spawn = (cmd, a) => { const c = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), pid: 100 + procs.length, cmd: [cmd, ...a].join(' ') }); procs.push(c); return c; };
-const no = async (cmd, a) => { if (cmd === 'taskkill') killed.push(Number(a[1])); return { code: 0, stdout: '', stderr: '' }; };
+const cmds = [];
+const no = async (cmd, a) => { cmds.push([cmd, ...a].join(' ')); if (cmd === 'taskkill') killed.push(Number(a[1])); return { code: 0, stdout: '', stderr: '' }; };
 let battery = false, eaDir = '';
 U.run = no; U.ps = no; U.psFile = async f => ({ code: 0, stderr: '', stdout: f === 'readall.ps1' ? '{"regs":{},"services":{},"tasks":{}}' : f === 'hardware.ps1' ? JSON.stringify({ battery }) : f === 'games.ps1' ? JSON.stringify([{ store: 'EA', id: '1', name: 'Jogo EA', dir: eaDir }]) : '' });
 const H = require('../src/handlers').create({ send: () => {} }), tick = () => new Promise(r => setTimeout(r, 20));
@@ -21,6 +22,19 @@ process.exitCode = 1; // só vira 0 se chegar ao fim: uma promessa parada encerr
   maint.emit('close', 1); await m; killed = [];
   H['maint:cancel'](); assert.deepStrictEqual(killed, [], 'sem manutenção, cancelar não deve fechar nada');
   inst.emit('close', 0); await a;
+  // Disco: corrige com o Windows ligado; o que sobrar (código 3) fica para a próxima inicialização, nunca depois de cancelar.
+  const disk = async (code, cancel) => {
+    cmds.length = 0; const r = H['maint:run']('chkdsk'); await tick();
+    const p = procs[procs.length - 1]; assert(/chkdsk %SystemDrive% \/scan"$/.test(p.cmd), 'disco: comando errado: ' + p.cmd);
+    if (cancel) H['maint:cancel'](); p.emit('close', code);
+    const { ok, reboot, steps } = await r; return [ok && steps[0].code === 0, !!reboot, cmds.some(c => /^fsutil dirty set [A-Z]:$/i.test(c))];
+  };
+  assert.deepStrictEqual(await disk(0), [true, false, false], 'disco sem erros');
+  assert.deepStrictEqual(await disk(1), [true, false, false], 'disco: erros já corrigidos não são falha');
+  assert.deepStrictEqual(await disk(3), [true, true, true], 'disco: o que sobrou deveria ser agendado');
+  assert.deepStrictEqual((await disk(3, true)).slice(1), [false, false], 'disco: cancelar não pode agendar reparo');
+  assert.strictEqual((await disk(1, true))[0], false, 'disco: cancelar não é sucesso');
+  killed = [];
   // A nota do Painel só pode cobrar o que "Otimizar agora" aplica; senão ela nunca chega a 100%.
   const basic = async h => new Set((await h['tweaks:list']()).filter(t => t.basic).map(t => t.id));
   const T = require('../src/tweaks'), pc = await basic(H); battery = true;

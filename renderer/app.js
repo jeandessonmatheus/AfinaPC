@@ -620,6 +620,7 @@ PAGES.manut = async root => {
     const r = await busy(b, () => safe(() => api('maint:run', id)));
     offLog(); offStep(); running = null; cancelBtn.style.display = 'none';
     status.replaceChildren(icon(r && r.ok ? 'circle-check' : 'circle-alert', 16), ' ' + (r && r.ok ? 'Concluído: ' : 'Terminou com avisos: ') + name);
+    if (r && r.reboot) status.append(el('div', { class: 'banner', style: { marginTop: '10px' } }, icon('triangle-alert'), 'Reinicie o PC para o Windows terminar de corrigir o disco. Pode demorar: não desligue durante o reparo.'));
     toast((r && r.ok ? 'Concluído: ' : 'Terminou com avisos: ') + name, r && r.ok ? '' : 'warn');
     renderHist(await api('maint:history').catch(() => []));
   }
@@ -628,7 +629,7 @@ PAGES.manut = async root => {
   root.append(
     head('wrench', 'Manutenção', 'Diagnóstico e reparo do Windows com as ferramentas oficiais da Microsoft (SFC, DISM, CHKDSK, netsh). Cada etapa e o resultado aparecem aqui.', btn('Fazer check-up', '', () => go('checkup'), 'heart-pulse'), weeklyBtn),
     el('div', { class: 'grid two' },
-      card({}, cardTitle('calendar-check', 'Revisão semanal'), el('p', { class: 'muted' }, 'Ponto de restauração → SFC → DISM → CHKDSK (só leitura) → DNS → TRIM → temporários. Leva de 10 a 30 minutos e dá para usar o PC enquanto roda.'),
+      card({}, cardTitle('calendar-check', 'Revisão semanal'), el('p', { class: 'muted' }, 'Ponto de restauração → SFC → DISM → CHKDSK → DNS → TRIM → temporários. Leva de 10 a 30 minutos e dá para usar o PC enquanto roda. Se o disco precisar de reparo fora do Windows, ele fica para a próxima vez que o PC ligar.'),
         el('div', { class: 'small dim' }, hist[0] ? tf`Última: ${fmtDate(hist[0].at)} (${ago(hist[0].at)})` : 'Ainda não foi feita.')),
       card({}, cardTitle('activity', 'Andamento', cancelBtn), status, stepsBox, el('details', { class: 'more' }, el('summary', {}, icon('chevron-right', 14), 'Saída completa dos comandos'), log))),
     sectionTitle('Reparos individuais'),
