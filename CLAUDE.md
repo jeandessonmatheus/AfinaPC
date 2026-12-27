@@ -75,7 +75,7 @@ Estado "ativo" = todos os componentes no valor `on`. Desfazer restaura o valor a
 
 ## Velocidade (não regredir)
 - Nenhuma tela espera leitura lenta: ela abre com a última leitura (`S.seen`, `S.clean`) ou com "Analisando…" e se atualiza depois. Medido: Painel em 0,4 s e troca de tela em até 0,1 s.
-- `PAGES[id]` nunca espera PowerShell. Leitura lenta entra por `live(chamada, caixa, desenhar)`: mostra a última leitura (`last`), relê e redesenha só se mudou e ninguém estiver mexendo ali.
+- `PAGES[id]` não espera PowerShell (exceção: `tmonitor` e `placas` aguardam `S.hw`, só nos ~2 s após abrir o app). Leitura lenta entra por `live(chamada, caixa, desenhar)`: mostra a última leitura (`last`), relê e redesenha só se mudou e ninguém estiver mexendo ali.
   Lista de ajustes: `seenTweaks()` + `refreshTweaks()`. Chamada que grava precisa estar em `WRITES` (ou `CHANGES`), senão a tela volta com dado velho. O `check:tabs` segura cada leitura e cobra a tela aberta.
 - Cada PowerShell custa ~200 ms só para abrir: leia em lote. Em `readall.ps1`, registro e COM no lugar de `Get-CimInstance`/`Get-ScheduledTask` (5 s a menos).
 - Trocar de tela com tarefa rodando: `track()`/`busy()` contam a tarefa e `go()` guarda a tela em `kept`, que volta como estava; a faixa `#work` avisa nas outras telas. Tarefa nova usa `busy()` ou `track()` e, no fim, `refresh(id)` em vez de `go(id)`, para não puxar a pessoa de volta. Teste: `npm run check:tabs`.

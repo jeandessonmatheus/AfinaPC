@@ -26,7 +26,8 @@ function read(n, ...a) {
 const loading = () => el('div', { class: 'loadline' }, el('span', { class: 'spin' }), 'Analisando…');
 // Preenche um pedaço da tela sem segurar a abertura dela: mostra a última leitura e redesenha se a nova vier diferente.
 // `draw` devolve o conteúdo de `box` ou desenha por conta própria. Quem já está mexendo ali não é interrompido.
-function live(n, box, draw) {
+// `fallback` é o que desenhar se a primeira leitura falhar; sem ele, aparece o erro.
+function live(n, box, draw, fallback) {
   const old = last.get(n); let used = false;
   const show = v => { const c = draw(v); if (c) box.replaceChildren(...[].concat(c)); };
   if (old) show(old.v); else box.replaceChildren(loading());
@@ -35,7 +36,7 @@ function live(n, box, draw) {
     const now = last.get(n), valid = now && now.v === v;
     if (old) { if (valid && !used && now.text !== old.text) show(v); } else if (valid) show(v); else return get(); // algo mudou no meio: lê de novo
   });
-  get().catch(e => { if (old) toast(errMsg(e), 'bad'); else box.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), errMsg(e))); });
+  get().catch(e => { if (old) toast(errMsg(e), 'bad'); else if (fallback !== undefined) show(fallback); else box.replaceChildren(el('div', { class: 'banner bad' }, icon('circle-alert'), errMsg(e))); });
 }
 // Leitura completa. Se algo mudou no meio do caminho, ela não é guardada.
 let allJob = null;
@@ -578,7 +579,7 @@ PAGES.painel = async root => {
         el('div', { class: 'ttl' }, el('h2', {}, 'Histórico do seu PC'), active),
         el('div', { class: 'items' }, done(sum.lastBoost, 'Otimização completa', 'boost'), done(sum.lastClean, 'Limpeza de arquivos', 'limpeza'), done(mh[0] && mh[0].at, 'Manutenção do Windows', 'manut')),
         arrowBtn('Ver histórico', 'primary huge', () => go('restauracao'), 'history'))));
-  live('games:list', games, l => gamesCard(games, l));
+  live('games:list', games, l => gamesCard(games, l), []);
   if (S.seen) analyse(S.seen.data);
   readAll().then(data => { analyse(data); drawWhen(); })
     .catch(e => { if (!S.seen && S.page === 'painel') greet.textContent = active.textContent = when.textContent = tr('Não foi possível analisar.'); toast(errMsg(e), 'bad'); });
@@ -942,7 +943,7 @@ function sliderRow(label, hint, key, min, max, val, fmt, onset) {
 }
 function inputCard(kind) {
   const box = el('div');
-  live('input:get', box, v => drawInput(kind, v));
+  live('input:get', box, v => drawInput(kind, v), null);
   return box;
 }
 function drawInput(kind, v) {
@@ -1625,7 +1626,7 @@ PAGES.defia = root => {
   };
   if (seen) draw(seen);
   refreshTweaks('ai', seen, l => { if (!touched) draw(l); }, rows);
-  live('def:status', defBox, defCard);
+  live('def:status', defBox, defCard, null);
 };
 
 // ───────────── Check-up ─────────────

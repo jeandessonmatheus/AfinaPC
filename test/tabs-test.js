@@ -97,7 +97,10 @@ async function inPage() {
   await visit('ferramentas'); hold = 'input:get'; await go('mouse');
   page().querySelector('.slider-row input').dispatchEvent(new Event('pointerdown', { bubbles: true })); change = v => ({ ...v, mouseSpeed: 7 }); await release();
   must(speed() === '15', 'mouse: a leitura redesenhou por cima de quem estava mexendo');
-  change = v => v; await visit('config');
+  change = v => v; drop('def:status'); const good = window.afina.call;
+  window.afina.call = (n, ...a) => n === 'def:status' ? Promise.reject(new Error('negado')) : good(n, ...a);
+  await visit('defia'); must(/Não foi possível consultar o Defender/.test(text()), 'defia: a falha perdeu o aviso'); window.afina.call = good;
+  await visit('config');
 
   for (const id of Object.keys(PAGES)) { await visit(id); must(!document.querySelector('#page .banner.bad') && page().children.length === 1 && !page().querySelector('.sk-head'), 'tela com erro: ' + id); }
 

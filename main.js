@@ -141,7 +141,12 @@ function registerKey() {
 // ───────────── Clipes (gravação em src/clips.js) ─────────────
 const fsp = require('fs');
 
+let ffmpegAt = null; // procurar leva ~120 ms: guarda o caminho enquanto ele existir
 async function findFfmpeg() {
+  if (!ffmpegAt || !fsp.existsSync(ffmpegAt)) ffmpegAt = await searchFfmpeg();
+  return ffmpegAt;
+}
+async function searchFfmpeg() {
   const where = await U.run('where', ['ffmpeg']);
   if (where.code === 0) { const p = where.stdout.split(/\r?\n/).map(s => s.trim()).filter(Boolean)[0]; if (p) return p; }
   const guesses = [
