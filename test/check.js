@@ -53,7 +53,7 @@ eq('sem pts', firstPts(Buffer.alloc(50)), null);
 // Ícones dos apps: um PNG de 96x96 com origem registrada para cada app da lista; só estes ficam com a letra.
 {
   const fs = require('fs'), dir = require('path').join(__dirname, '..', 'renderer', 'apps'), ids = require('../data/apps.json').map(a => a.id);
-  const noIcon = ['Atlassian.Sourcetree', 'JesseDuffield.lazygit', 'JohnMacFarlane.Pandoc', 'Intel.PresentMon.Console', 'Microsoft.DirectX'];
+  const noIcon = ['FACEITLTD.FACEITClient', 'JesseDuffield.lazygit', 'JohnMacFarlane.Pandoc', 'Intel.PresentMon.Console', 'Microsoft.DirectX'];
   const src = JSON.parse(fs.readFileSync(dir + '/sources.json', 'utf8')), files = fs.readdirSync(dir).filter(f => f.endsWith('.png')).map(f => f.slice(0, -4));
   for (const id of ids) if (files.includes(id) === noIcon.includes(id)) errs.push(`ícone: ${id}: ${noIcon.includes(id) ? 'tem ícone, tire da lista noIcon' : 'sem arquivo em renderer/apps'}`);
   for (const f of files) {
