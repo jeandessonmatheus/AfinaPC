@@ -1,7 +1,7 @@
 {
   "name": "afinapc",
   "productName": "AfinaPC",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "Otimizador e mantenedor de Windows. Gratuito, sem conta, sem telemetria, código aberto.",
   "main": "main.js",
   "author": "AfinaPC",
