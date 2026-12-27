@@ -259,6 +259,10 @@ function summarize(results) {
   else if (!bad.length) toast(tf`${ok} ajuste(s) concluído(s).`);
   else toast(tf`${ok} concluído(s), ${bad.length} com problema: ${bad.map(b => b.error).slice(0, 2).join(' | ')}`, 'warn');
 }
+// Ícone do app do winget; sem arquivo em renderer/apps, fica a letra.
+const noIcon = new Set(); // já falharam: vão direto para a letra, sem piscar a cada redesenho
+const appIcon = a => noIcon.has(a.id) ? el('span', { class: 'logo', style: { background: hashColor(a.name) } }, initials(a.name))
+  : el('img', { class: 'logo pic', src: `apps/${encodeURIComponent(a.id)}.png`, alt: '', onerror: e => { noIcon.add(a.id); e.target.replaceWith(appIcon(a)); } });
 function hashColor(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `linear-gradient(135deg, hsl(${(h % 90) + 215} 75% 56%), hsl(${(h % 60) + 245} 65% 26%))`; }
 const initials = s => s.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w[0])).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 
@@ -1267,7 +1271,7 @@ PAGES.apps = async root => {
       body.append(sectionTitle(c), el('div', { class: 'appgrid' }, list.map(a => {
         const st = status[a.id] && ST[status[a.id]];
         return el('button', { class: 'app' + (sel.has(a.id) ? ' sel' : ''), onclick: () => { sel.has(a.id) ? sel.delete(a.id) : sel.add(a.id); render(); } },
-          el('span', { class: 'logo', style: { background: hashColor(a.name) } }, initials(a.name)),
+          appIcon(a),
           el('span', { style: { minWidth: 0, flex: 1 } }, el('span', { class: 'nm' }, a.name), el('small', {}, a.id),
             st ? el('span', { class: 'st-badge ' + st[0] }, icon(st[1], 11), st[2]) : installed.has(a.id) ? el('span', { class: 'st-badge ok' }, icon('circle-check', 11), 'Instalado') : null));
       })));

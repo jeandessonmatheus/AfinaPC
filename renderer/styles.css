@@ -241,6 +241,7 @@ details.more > summary { cursor: pointer; color: var(--muted); font-size: 12.5px
 .appgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 10px; }
 .app { display: flex; align-items: center; gap: 11px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; text-align: left; transition: all .15s; }
 .app:hover { border-color: var(--line2); } .app.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); box-shadow: 0 0 0 1px var(--accent) inset; }
+.logo.pic { border-radius: 6px; object-fit: contain; }
 .logo { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; color: #fff; flex: none; font-size: 13px; }
 .app .nm, .app small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .app .nm { font-weight: 600; display: block; } .app small { display: block; color: var(--dim); font-size: 11px; }
 .st-badge { font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; } .st-badge.ok { color: var(--ok); } .st-badge.run { color: var(--accent2); } .st-badge.bad { color: var(--bad); } .st-badge.q { color: var(--dim); }

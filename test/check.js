@@ -50,6 +50,18 @@ eq('som no lugar', audioFix(1000, 45952, 2048), 0); eq('som atrasado 1 s', audio
 eq('pedaços', pick([{ name: 's3', t: 60 }, { name: 's1', t: 20 }, { name: 's2', t: 40 }, { name: 's4', t: 80 }], 20, 's3').map(f => f.name), ['s2', 's3']);
 eq('pts', firstPts(Buffer.from([9, 0, 0, 1, 0xe0, 0, 0, 0x80, 0x80, 5, 0x21, 0x00, 0x05, 0xbf, 0x21, 0])), 90000 / 90000);
 eq('sem pts', firstPts(Buffer.alloc(50)), null);
+// Ícones dos apps: um PNG de 96x96 com origem registrada para cada app da lista; só estes ficam com a letra.
+{
+  const fs = require('fs'), dir = require('path').join(__dirname, '..', 'renderer', 'apps'), ids = require('../data/apps.json').map(a => a.id);
+  const noIcon = ['Atlassian.Sourcetree', 'JesseDuffield.lazygit', 'JohnMacFarlane.Pandoc', 'Intel.PresentMon.Console', 'Microsoft.DirectX'];
+  const src = JSON.parse(fs.readFileSync(dir + '/sources.json', 'utf8')), files = fs.readdirSync(dir).filter(f => f.endsWith('.png')).map(f => f.slice(0, -4));
+  for (const id of ids) if (files.includes(id) === noIcon.includes(id)) errs.push(`ícone: ${id}: ${noIcon.includes(id) ? 'tem ícone, tire da lista noIcon' : 'sem arquivo em renderer/apps'}`);
+  for (const f of files) {
+    const b = fs.readFileSync(`${dir}/${f}.png`);
+    if (!ids.includes(f) || !src[f]) errs.push(`ícone: ${f}: fora da lista de apps ou sem origem em sources.json`);
+    if (b.toString('latin1', 1, 4) !== 'PNG' || b.readUInt32BE(16) !== 96 || b.readUInt32BE(20) !== 96 || b.length > 40000) errs.push(`ícone: ${f}: precisa ser PNG 96x96 de até 40 KB`);
+  }
+}
 console.log(`${T.C.length} ajustes verificados.`);
 if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
 console.log('Catálogo OK.');

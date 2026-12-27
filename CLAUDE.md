@@ -33,6 +33,8 @@ src/fps.js         FPS pelo PresentMon 2.6.1 (Intel, MIT), que vai junto em ps/p
 ps/*.ps1           Scripts PowerShell (somente ASCII! o PS 5.1 lê arquivos sem BOM como ANSI)
 renderer/          index.html + app.js (todas as páginas) + styles.css; overlay.html/overlay.js
 data/apps.json     Lista de apps do winget (id, nome, categoria, código aberto)
+renderer/apps/     Ícone de cada app: `<id>.png` 96x96 + origem em sources.json. App novo precisa dos dois (o `check` cobra);
+                   sem ícone oficial confiável, fica a letra e o id entra em `noIcon` no test/check.js. Não inventar ícone
 data/gpus.json     Desempenho relativo APROXIMADO das placas (RTX 4090 = 100). Editável
 test/              mock.js (backend falso), ui-test.js (Playwright), check.js
 ```
