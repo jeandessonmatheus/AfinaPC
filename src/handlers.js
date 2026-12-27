@@ -186,14 +186,16 @@ function create(ctx) {
   }
   async function walk(p, minAge, del, depth, acc) {
     let st; try { st = await fsp.lstat(p); } catch { return; }
+    // Cópia e extração mantêm a data de modificação antiga: vale a mais recente entre modificado, alterado e criado neste PC.
+    const idle = Date.now() - Math.max(st.mtimeMs, st.ctimeMs, st.birthtimeMs) >= minAge;
     if (st.isDirectory()) {
       let ents = []; try { ents = await fsp.readdir(p, { withFileTypes: true }); } catch { return; }
       // Arquivos da mesma pasta em paralelo, pastas uma de cada vez: rápido sem abrir milhares de pastas juntas.
       const go = e => walk(path.join(p, e.name), minAge, del, depth + 1, acc);
       await Promise.all(ents.filter(e => !e.isDirectory()).map(go));
       for (const e of ents) if (e.isDirectory()) await go(e);
-      if (del && depth > 0) { try { await fsp.rmdir(p); } catch { /* não vazio */ } }
-    } else if (Date.now() - st.mtimeMs >= minAge) {
+      if (del && depth > 0 && idle) { try { await fsp.rmdir(p); } catch { /* não vazio */ } }
+    } else if (idle) {
       if (del) { try { await fsp.unlink(p); acc.bytes += st.size; } catch { /* em uso */ } } else acc.bytes += st.size;
     }
   }

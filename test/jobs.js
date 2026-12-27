@@ -35,5 +35,16 @@ process.exitCode = 1; // só vira 0 se chegar ao fim: uma promessa parada encerr
   fs.writeFileSync(art, Buffer.alloc(9e6)); assert.strictEqual(await H['games:cover'](ea.id), null, 'imagem grande demais não deve ser lida');
   assert.strictEqual(await H['games:cover']('C:\\Windows'), null, 'id desconhecido não pode virar caminho');
   fs.rmSync(eaDir, { recursive: true });
+  // Limpeza: arquivo copiado mantém a data antiga, mas pode estar em uso agora. Só sai o que está parado há mais de 2 horas.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'afinapc-tmp-')), at = (...x) => path.join(tmp, ...x), envTemp = process.env.TEMP, lstat = fs.promises.lstat, past = Date.now() - 3 * 3600e3;
+  fs.mkdirSync(at('nova')); fs.mkdirSync(at('velha')); fs.mkdirSync(at('uso'));
+  for (const f of ['copiado.exe', 'novo.txt', 'velha/a.txt', 'uso/b.txt']) fs.writeFileSync(at(f), 'x');
+  fs.utimesSync(at('copiado.exe'), past / 1e3, past / 1e3);
+  fs.promises.lstat = async f => { const st = await lstat(f); if (/velha|b\.txt$/.test(path.relative(tmp, f))) for (const k of ['mtimeMs', 'ctimeMs', 'birthtimeMs']) st[k] = past; return st; };
+  process.env.TEMP = tmp;
+  const r = await H['clean:run'](['tmpuser']); process.env.TEMP = envTemp; fs.promises.lstat = lstat;
+  assert.deepStrictEqual(fs.readdirSync(tmp).sort(), ['copiado.exe', 'nova', 'novo.txt', 'uso'], 'limpeza: apagou temporário recente ou deixou o antigo');
+  assert.deepStrictEqual([fs.readdirSync(at('uso')).length, r.freed], [0, 2], 'limpeza: arquivo antigo em pasta recente deveria sair');
+  fs.rmSync(tmp, { recursive: true });
   console.log('Tarefas ao mesmo tempo: OK (simulado).'); process.exit(0);
 })().catch(e => { console.error(e.message); process.exit(1); });
